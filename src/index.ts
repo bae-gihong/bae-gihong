@@ -45,6 +45,7 @@ export {
   timestampToMillis,
   updateNoteTimestamps,
 } from "./core/note.ts";
+export type { NoteTimestamps } from "./core/note.ts";
 export type {
   Clock,
   IdGenerator,
@@ -58,12 +59,8 @@ export type {
 } from "./core/types.ts";
 
 export {
-  MAX_CONTENT_LENGTH,
-  MAX_NOTE_ID_LENGTH,
   MAX_QUERY_TEXT_LENGTH,
-  MAX_TAGS,
-  MAX_TAG_LENGTH,
-  MAX_TITLE_LENGTH,
+  validateNoteContent,
   validateNoteDraft,
   validateNoteId,
   validateNotePatch,

@@ -4,6 +4,8 @@ export {
   NotFoundError,
   StorageError,
   ValidationError,
+  createValidationIssue,
+  formatValidationIssues,
   isAppError,
   serializeError,
 } from "./errors/index.ts";

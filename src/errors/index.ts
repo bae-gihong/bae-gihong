@@ -17,11 +17,6 @@ export type AppErrorCode =
   | "CONFLICT"
   | "STORAGE_ERROR";
 
-export interface ValidationIssue {
-  field: string;
-  message: string;
-}
-
 export interface SerializedError {
   name: string;
   code: AppErrorCode | "UNKNOWN_ERROR";
@@ -55,7 +50,7 @@ export class ValidationError extends AppError {
   readonly issues: ValidationIssue[];
 
   constructor(issues: ValidationIssue[], message = "Input validation failed") {
-    const copiedIssues = issues.map((issue) => ({ field: issue.field, message: issue.message }));
+    const copiedIssues = copyValidationIssues(issues);
     super(message, { code: "VALIDATION_ERROR", details: { issues: copiedIssues } });
     this.name = "ValidationError";
     this.issues = copiedIssues;

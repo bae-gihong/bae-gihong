@@ -1,4 +1,212 @@
 # bae-gihong
 
-Personal developer notes and sandbox.
+个人开发者笔记与沙盒项目。当前版本提供一个零依赖、分层清晰的「活动笔记」核心：支持笔记的创建、查询、更新、删除，按标签与全文筛选、排序分页，提供内存 / JSON 文件两种存储实现以及命令行入口。
 
+## 功能概览
+
+- **领域逻辑**：标题、正文、标签规范化，以及纯函数式创建、更新、过滤、排序、分页
+- **边界校验**：拒绝未知字段，限制长度、标签数量与分页范围，输出结构化校验问题
+- **结构化错误**：`ValidationError`、`NotFoundError`、`ConflictError`、`StorageError`
+- **存储抽象**：`NoteRepository` 接口，`InMemoryNoteRepository` 与 `FileNoteRepository`
+- **应用服务**：`NoteService` 统一编排校验、可注入时钟、ID 生成与仓储
+- **命令行入口**：`create`、`list`、`get`、`update`、`delete` 子命令，统一 JSON 输出
+- **测试**：Node.js 内置 `node:test`，零测试依赖
+
+## 环境要求
+
+- Node.js >= 22.18（原生运行 TypeScript，无需编译步骤）
+- 无第三方运行时依赖，无需 `npm install`
+
+## 目录结构
+
+```text
+src/
+  core/          # 领域模型与纯函数逻辑
+    types.ts     # Note、查询、分页、Clock、IdGenerator 等类型
+    note.ts      # 规范化、创建、补丁、过滤、排序、分页
+  errors/        # 统一错误类型、错误判断与序列化
+  validation/    # 外部输入校验与规范化（草稿、补丁、查询、ID）
+  storage/       # NoteRepository 接口、内存实现与文件实现
+  service/       # NoteService：校验 -> 领域逻辑 -> 仓储
+  index.ts       # 公共 API 入口
+  cli.ts         # 命令行入口
+tests/
+  helpers.ts     # 测试辅助：临时目录、可注入时钟、顺序 ID、样例笔记
+  *.test.ts      # 按模块划分的单元测试与 CLI 冒烟测试
+package.json     # ESM 配置、原生 TypeScript 运行与测试脚本
+tsconfig.json    # noEmit 严格配置，用于编辑器/可选类型检查
+```
+
+依赖方向（内层不得反向依赖外层）：
+
+```text
+errors / core  <-  validation / storage  <-  service  <-  index.ts / cli.ts
+```
+
+## 快速开始
+
+```bash
+# 运行全部测试
+npm test
+
+# 监听模式（开发时）
+npm run test:watch
+
+# 查看 CLI 帮助
+node src/cli.ts --help
+```
+
+CLI 示例（默认数据文件为 `data/notes.json`，可用 `--file` 覆盖）：
+
+```bash
+node src/cli.ts create "重构笔记模块" --content "拆分校验与存储层" --tag refactor --tag docs
+node src/cli.ts list --tag refactor --limit 10
+node src/cli.ts get <id>
+node src/cli.ts update <id> --title "重构笔记模块 v2" --content "补充边界校验"
+node src/cli.ts delete <id>
+```
+
+CLI 所有命令输出均为 JSON；出错时退出码为 `1`，错误信息输出到 `stderr`。
+
+### CLI 命令
+
+| 命令 | 说明 |
+| --- | --- |
+| `create <title> [--content <text>] [--tag <tag>]...` | 创建笔记（`--tag` 可重复） |
+| `list [--text <text>] [--tag <tag>] [--limit <n>] [--offset <n>] [--sort createdAt\|updatedAt\|title] [--order asc\|desc]` | 列出、筛选与分页 |
+| `get <id>` | 获取单条笔记 |
+| `update <id> [--title <title>] [--content <text>] [--tag <tag>]...` | 更新笔记（提供 `--tag` 时整体替换标签） |
+| `delete <id>` | 删除笔记 |
+| `--file <path>` | 指定数据文件，默认 `data/notes.json` |
+| `-h, --help` | 显示帮助 |
+
+## 作为库使用
+
+```ts
+import { FileNoteRepository, NoteService } from "./src/index.ts";
+
+const service = new NoteService({
+  repository: new FileNoteRepository("data/notes.json"),
+});
+
+const note = await service.createNote({
+  title: "Design notes",
+  content: "REST API checklist",
+  tags: ["dev"],
+});
+
+const page = await service.listNotes({ tag: "dev", limit: 10 });
+const updated = await service.updateNote(note.id, { title: "Design notes v2" });
+await service.deleteNote(updated.id);
+```
+
+测试或需要确定性输出时，可注入自定义 `clock` 与 `idGenerator`：
+
+```ts
+const service = new NoteService({
+  repository: new InMemoryNoteRepository(),
+  clock: { now: () => "2026-12-16T10:00:00.000Z" },
+  idGenerator: { next: () => "note_1" },
+});
+```
+
+## 数据与存储
+
+JSON 文件格式（`NOTES_FILE_VERSION = 1`）：
+
+```json
+{
+  "version": 1,
+  "notes": [
+    {
+      "id": "note_...",
+      "title": "重构笔记模块",
+      "content": "拆分校验与存储层",
+      "tags": ["refactor", "docs"],
+      "createdAt": "2026-12-16T10:00:00.000Z",
+      "updatedAt": "2026-12-16T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+`FileNoteRepository` 行为约定：
+
+- 文件不存在视为空仓库，首次写入时自动创建目录与文件
+- 写入采用「临时文件 + 重命名」的原子方式，同一实例内的写操作串行执行
+- 加载时校验 `version`、条目结构与 `id` 唯一性；文件损坏或格式不兼容时抛出 `StorageError`，不会覆盖原文件
+- 写入失败时回滚内存缓存，保证缓存与磁盘一致
+- 假定单进程单写者，不支持多进程并发写同一文件
+
+`InMemoryNoteRepository` 与 `FileNoteRepository` 均返回防御性拷贝，外部修改查询结果不会影响仓库内部状态。
+
+## 校验规则
+
+| 输入 | 规则 |
+| --- | --- |
+| `title` | 必填字符串；折叠连续空白；1–200 字符 |
+| `content` | 可选字符串，默认 `""`；统一换行并裁剪首尾空白；≤ 20000 字符 |
+| `tags` | 可选字符串数组；≤ 20 个；每个标签折叠空白并转为小写，1–32 字符；自动去重并保持顺序 |
+| 更新补丁 | 必须为对象，至少包含 `title`、`content`、`tags` 之一；禁止未知字段 |
+| 查询 `text` | 可选字符串；≤ 200 字符；纯空白视为未提供 |
+| 查询 `tag` | 可选字符串；规范化后 1–32 字符 |
+| 查询 `limit` / `offset` | 整数；`limit` 1–200（默认 50），`offset` ≥ 0（默认 0） |
+| 查询 `sort` / `order` | `createdAt` \| `updatedAt` \| `title`（默认 `createdAt`）；`asc` \| `desc`（默认 `desc`） |
+| `id` | 非空字符串，裁剪首尾空白后 ≤ 128 字符 |
+
+草稿、补丁与查询对象均拒绝未知字段，便于尽早发现拼写错误。
+
+## 错误处理
+
+预期错误均继承自 `AppError`，包含稳定的 `code`、`details` 与可选 `cause`；可使用 `isAppError` 判断、使用 `serializeError` 转换为可序列化对象。
+
+| 错误类 | code | 场景 |
+| --- | --- | --- |
+| `ValidationError` | `VALIDATION_ERROR` | 输入不合法；`issues` 列出 `{ field, message }` |
+| `NotFoundError` | `NOT_FOUND` | 笔记不存在 |
+| `ConflictError` | `CONFLICT` | 生成的 `id` 已存在 |
+| `StorageError` | `STORAGE_ERROR` | 文件读取 / 解析 / 写入失败或格式不兼容 |
+
+## 开发与测试约定
+
+### 运行测试
+
+- `npm test`：执行 `node --test "tests/**/*.test.ts"`
+- `npm run test:watch`：监听文件变化并重复执行
+- 可选类型检查：`npx tsc -p tsconfig.json`（需本地安装 `typescript` 与 `@types/node`；`tsconfig.json` 为 `noEmit` 严格配置）
+
+### 原生 TypeScript 约束
+
+项目由 Node.js 直接运行 `.ts` 文件（类型擦除），因此：
+
+- 相对导入必须显式携带 `.ts` 扩展名
+- 仅类型导入必须使用 `import type`（或 `import { type X }`）
+- 只使用可擦除语法：不使用 `enum`、`namespace`、构造函数参数属性等
+- 遵循 `tsconfig.json` 中的 `strict`、`verbatimModuleSyntax`、`erasableSyntaxOnly` 与 `noUncheckedIndexedAccess`
+
+### 分层边界
+
+- `src/core`、`src/errors`：不依赖其他业务模块，只包含类型、纯函数与错误类
+- `src/validation`：依赖 `core` 与 `errors`，负责所有外部输入校验与规范化
+- `src/storage`：依赖 `core` 与 `errors`，实现 `NoteRepository`，返回防御性拷贝
+- `src/service`：依赖以上各层，编排流程（校验 → 领域逻辑 → 仓储），不直接操作文件系统
+- `src/index.ts`：公共 API 出口；`src/cli.ts`：进程入口，仅解析参数并调用服务
+- 禁止反向依赖；核心逻辑不得直接引用存储实现
+
+### 测试约定
+
+- 测试文件放在 `tests/`，命名 `<模块>.test.ts`，使用 `node:test` 与 `node:assert/strict`，不引入第三方测试库
+- 时间与 ID 通过 `clock` / `idGenerator` 注入，保证测试确定性
+- 文件存储测试仅在 `tests/.tmp/`（已加入 `.gitignore`）内创建临时目录，并在结束后清理
+- 新增或修改行为时，同步补充成功路径、边界条件与错误分支测试
+
+### 变更流程
+
+1. 明确改动所属分层，必要时先调整该层类型与接口
+2. 实现逻辑与边界校验
+3. 补充或更新测试，确保 `npm test` 全部通过
+4. 更新 `README.md` 与 `CHANGELOG.md`
+
+## 变更日志
+
+见 [CHANGELOG.md](./CHANGELOG.md)。

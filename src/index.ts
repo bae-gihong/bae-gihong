@@ -13,13 +13,18 @@ export type {
   AppErrorCode,
   AppErrorOptions,
   SerializedError,
+  ValidationErrorDetails,
   ValidationIssue,
+  ValidationIssueCode,
 } from "./errors/index.ts";
 
 export {
   DEFAULT_QUERY_LIMIT,
   DEFAULT_QUERY_ORDER,
   DEFAULT_QUERY_SORT,
+  ISO_TIMESTAMP_PATTERN,
+  MAX_CONTENT_LENGTH,
+  MAX_NOTE_ID_LENGTH,
   MAX_QUERY_LIMIT,
   applyNotePatch,
   cloneNote,

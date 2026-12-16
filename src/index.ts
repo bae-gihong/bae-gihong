@@ -65,6 +65,12 @@ export {
   validateNoteId,
   validateNotePatch,
   validateNoteQuery,
+  validateNoteRecord,
+  validateNoteTag,
+  validateNoteTags,
+  validateNoteTitle,
+  validateNoteTimestamps,
+  validateTimestamp,
 } from "./validation/index.ts";
 
 export { FileNoteRepository, NOTES_FILE_VERSION } from "./storage/file.ts";

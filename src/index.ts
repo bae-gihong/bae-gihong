@@ -1,0 +1,63 @@
+export {
+  AppError,
+  ConflictError,
+  NotFoundError,
+  StorageError,
+  ValidationError,
+  isAppError,
+  serializeError,
+} from "./errors/index.ts";
+export type {
+  AppErrorCode,
+  AppErrorOptions,
+  SerializedError,
+  ValidationIssue,
+} from "./errors/index.ts";
+
+export {
+  DEFAULT_QUERY_LIMIT,
+  DEFAULT_QUERY_ORDER,
+  DEFAULT_QUERY_SORT,
+  MAX_QUERY_LIMIT,
+  applyNotePatch,
+  cloneNote,
+  createNote,
+  matchesQuery,
+  normalizeContent,
+  normalizeTag,
+  normalizeTags,
+  normalizeTitle,
+  queryNotes,
+  sortNotes,
+} from "./core/note.ts";
+export type {
+  Clock,
+  IdGenerator,
+  Note,
+  NoteDraft,
+  NotePage,
+  NotePatch,
+  NoteQuery,
+  NoteSortField,
+  SortOrder,
+} from "./core/types.ts";
+
+export {
+  MAX_CONTENT_LENGTH,
+  MAX_NOTE_ID_LENGTH,
+  MAX_QUERY_TEXT_LENGTH,
+  MAX_TAGS,
+  MAX_TAG_LENGTH,
+  MAX_TITLE_LENGTH,
+  validateNoteDraft,
+  validateNoteId,
+  validateNotePatch,
+  validateNoteQuery,
+} from "./validation/index.ts";
+
+export { FileNoteRepository, NOTES_FILE_VERSION } from "./storage/file.ts";
+export { InMemoryNoteRepository } from "./storage/memory.ts";
+export type { NoteRepository } from "./storage/repository.ts";
+
+export { NoteService, createRandomIdGenerator, systemClock } from "./service/note-service.ts";
+export type { NoteServiceOptions } from "./service/note-service.ts";

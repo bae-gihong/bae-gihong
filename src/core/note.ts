@@ -1,86 +1,37 @@
-import type {
-  Note,
-  NoteDraft,
-  NotePage,
-  NotePatch,
-  NoteQuery,
-  NoteSortField,
-  SortOrder,
-} from "./types.ts";
+import {
+  DEFAULT_QUERY_LIMIT,
+  DEFAULT_QUERY_ORDER,
+  DEFAULT_QUERY_SORT,
+  cloneNote,
+  normalizeTag,
+} from "./note_model.ts";
+import type { Note, NotePage, NoteQuery, NoteSortField, SortOrder } from "./types.ts";
 
-export const DEFAULT_QUERY_LIMIT = 50;
-export const MAX_QUERY_LIMIT = 200;
-export const DEFAULT_QUERY_SORT: NoteSortField = "createdAt";
-export const DEFAULT_QUERY_ORDER: SortOrder = "desc";
-
-/** Collapse surrounding and repeated whitespace in a note title. */
-export function normalizeTitle(title: string): string {
-  return title.trim().replace(/\s+/g, " ");
-}
-
-/** Normalize line endings and trim surrounding whitespace in note content. */
-export function normalizeContent(content: string): string {
-  return content.replace(/\r\n?/g, "\n").trim();
-}
-
-/** Normalize a single tag: trim, collapse spaces and lowercase it. */
-export function normalizeTag(tag: string): string {
-  return tag.trim().replace(/\s+/g, " ").toLowerCase();
-}
-
-/** Normalize tags, dropping empty values and duplicates while preserving order. */
-export function normalizeTags(tags: readonly string[]): string[] {
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const raw of tags) {
-    const tag = normalizeTag(raw);
-    if (tag.length === 0 || seen.has(tag)) {
-      continue;
-    }
-    seen.add(tag);
-    result.push(tag);
-  }
-  return result;
-}
-
-/** Return a defensive copy so callers cannot mutate stored notes. */
-export function cloneNote(note: Note): Note {
-  return {
-    id: note.id,
-    title: note.title,
-    content: note.content,
-    tags: [...note.tags],
-    createdAt: note.createdAt,
-    updatedAt: note.updatedAt,
-  };
-}
-
-export function createNote(draft: NoteDraft, options: { id: string; now: string }): Note {
-  return {
-    id: options.id,
-    title: normalizeTitle(draft.title),
-    content: normalizeContent(draft.content ?? ""),
-    tags: normalizeTags(draft.tags ?? []),
-    createdAt: options.now,
-    updatedAt: options.now,
-  };
-}
-
-export function applyNotePatch(note: Note, patch: NotePatch, now: string): Note {
-  const hasChange =
-    patch.title !== undefined || patch.content !== undefined || patch.tags !== undefined;
-  if (!hasChange) {
-    return cloneNote(note);
-  }
-  return {
-    id: note.id,
-    title: patch.title !== undefined ? normalizeTitle(patch.title) : note.title,
-    content: patch.content !== undefined ? normalizeContent(patch.content) : note.content,
-    tags: patch.tags !== undefined ? normalizeTags(patch.tags) : [...note.tags],
-    createdAt: note.createdAt,
-    updatedAt: now,
-  };
-}
+export {
+  DEFAULT_QUERY_LIMIT,
+  DEFAULT_QUERY_ORDER,
+  DEFAULT_QUERY_SORT,
+  ISO_TIMESTAMP_PATTERN,
+  MAX_CONTENT_LENGTH,
+  MAX_NOTE_ID_LENGTH,
+  MAX_QUERY_LIMIT,
+  MAX_TAGS,
+  MAX_TAG_LENGTH,
+  MAX_TITLE_LENGTH,
+  NOTE_ID_PATTERN,
+  applyNotePatch,
+  cloneNote,
+  createNote,
+  createNoteTimestamps,
+  isIsoTimestamp,
+  normalizeContent,
+  normalizeTag,
+  normalizeTags,
+  normalizeTitle,
+  timestampToMillis,
+  updateNoteTimestamps,
+} from "./note_model.ts";
+export type { NoteTimestamps } from "./note_model.ts";
 
 export function matchesQuery(note: Note, query: NoteQuery): boolean {
   if (query.tag !== undefined) {

@@ -1,3 +1,16 @@
+import { copyValidationIssues } from "./validation_errors.ts";
+import type { ValidationIssue } from "./validation_errors.ts";
+
+export {
+  createValidationIssue,
+  formatValidationIssues,
+} from "./validation_errors.ts";
+export type {
+  ValidationErrorDetails,
+  ValidationIssue,
+  ValidationIssueCode,
+} from "./validation_errors.ts";
+
 export type AppErrorCode =
   | "VALIDATION_ERROR"
   | "NOT_FOUND"

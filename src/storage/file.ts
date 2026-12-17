@@ -77,11 +77,17 @@ function parseNotesFile(raw: string, filePath: string): Note[] {
       { reason: "UNSUPPORTED_FORMAT", path: filePath, operation: "parse" },
     );
   }
-  const notes = parsed.notes.map((entry, index) => parseNote(entry, index, filePath));
+
+  const entries = (parsed as { notes: unknown[] }).notes;
+  const notes = entries.map((entry, index) => parseNote(entry, index, filePath));
   const seen = new Set<string>();
   for (const note of notes) {
     if (seen.has(note.id)) {
-      throw new StorageError(`Duplicate note id "${note.id}" in ${filePath}`);
+      throw new StorageError(`Duplicate note id "${note.id}" in ${filePath}`, {
+        reason: "DUPLICATE_ID",
+        path: filePath,
+        operation: "parse",
+      });
     }
     seen.add(note.id);
   }
@@ -92,8 +98,12 @@ function parseNotesFile(raw: string, filePath: string): Note[] {
  * JSON file backed repository.
  *
  * - File is loaded lazily on first operation; a missing file means an empty store.
- * - Writes are atomic (temp file + rename) and serialized per instance.
- * - Corrupted or unsupported files raise StorageError instead of being overwritten.
+ * - Writes are serialized per instance and flushed to a unique temp file that is
+ *   fsynced before the atomic rename, so a crash or failure never leaves a
+ *   half-written notes file behind.
+ * - Corrupted, empty, duplicate-id or unsupported files raise StorageError instead
+ *   of being overwritten.
+ * - When persisting fails the in-memory cache is rolled back to its previous state.
  * - Assumes a single writing process per file.
  */
 export class FileNoteRepository implements NoteRepository {
@@ -105,7 +115,10 @@ export class FileNoteRepository implements NoteRepository {
 
   constructor(filePath: string) {
     if (typeof filePath !== "string" || filePath.trim().length === 0) {
-      throw new StorageError("notes file path must be a non-empty string");
+      throw new StorageError("notes file path must be a non-empty string", {
+        reason: "INVALID_INPUT",
+        operation: "construct",
+      });
     }
     this.#filePath = filePath;
   }
@@ -126,10 +139,18 @@ export class FileNoteRepository implements NoteRepository {
   }
 
   async save(note: Note): Promise<void> {
+    if (!isNoteLike(note)) {
+      throw new StorageError("Cannot save an invalid note record", {
+        reason: "INVALID_INPUT",
+        path: this.#filePath,
+        operation: "validate",
+      });
+    }
+    const snapshot = cloneNote(note);
     await this.#enqueue(async () => {
       await this.#ensureLoaded();
-      const previous = this.#cache.get(note.id);
-      this.#cache.set(note.id, cloneNote(note));
+      const previous = this.#cache.get(snapshot.id);
+      this.#cache.set(snapshot.id, cloneNote(snapshot));
       try {
         await this.#persist();
       } catch (error) {

@@ -171,3 +171,184 @@ test("FileNoteRepository rolls back the cache when deleting fails", async () => 
     assert.deepEqual(await reloaded.list(), [makeNote()]);
   });
 });
+
+test("FileNoteRepository rejects blank files as empty instead of corrupt", async () => {
+  await withTempDir("file-empty-content", async (dir) => {
+    const filePath = join(dir, "notes.json");
+    for (const raw of ["", "  \n\t "]) {
+      await writeFile(filePath, raw, "utf8");
+      const repository = new FileNoteRepository(filePath);
+      await assert.rejects(async () => {
+        await repository.list();
+      }, (error: unknown) => {
+        assert.ok(error instanceof StorageError);
+        assert.match(error.message, /Notes file is empty/);
+        assert.equal(error.reason, "EMPTY_FILE");
+        assert.equal(error.path, filePath);
+        assert.deepEqual(error.details, {
+          reason: "EMPTY_FILE",
+          path: filePath,
+          operation: "parse",
+        });
+        return true;
+      });
+      assert.equal(await readFile(filePath, "utf8"), raw);
+    }
+  });
+});
+
+test("FileNoteRepository tags storage failures with machine-readable reasons", async () => {
+  await withTempDir("file-reasons", async (dir) => {
+    const corruptPath = join(dir, "corrupt.json");
+    await writeFile(corruptPath, "{ broken", "utf8");
+    await assert.rejects(
+      () => new FileNoteRepository(corruptPath).list(),
+      (error: unknown) => {
+        assert.ok(error instanceof StorageError);
+        assert.equal(error.reason, "PARSE_FAILED");
+        assert.equal(error.operation, "parse");
+        assert.equal(error.path, corruptPath);
+        assert.ok(error.cause instanceof SyntaxError);
+        return true;
+      },
+    );
+
+    const unsupportedPath = join(dir, "unsupported.json");
+    await writeFile(
+      unsupportedPath,
+      JSON.stringify({ version: NOTES_FILE_VERSION + 1, notes: [] }),
+      "utf8",
+    );
+    await assert.rejects(
+      () => new FileNoteRepository(unsupportedPath).list(),
+      (error: unknown) => {
+        assert.ok(error instanceof StorageError);
+        assert.equal(error.reason, "UNSUPPORTED_FORMAT");
+        assert.equal(error.path, unsupportedPath);
+        return true;
+      },
+    );
+
+    const duplicatePath = join(dir, "duplicate.json");
+    await writeFile(
+      duplicatePath,
+      JSON.stringify({ version: NOTES_FILE_VERSION, notes: [makeNote({ id: "dup" }), makeNote({ id: "dup" })] }),
+      "utf8",
+    );
+    await assert.rejects(
+      () => new FileNoteRepository(duplicatePath).list(),
+      (error: unknown) => {
+        assert.ok(error instanceof StorageError);
+        assert.equal(error.reason, "DUPLICATE_ID");
+        assert.equal(error.operation, "parse");
+        return true;
+      },
+    );
+
+    const readFailurePath = join(dir, "as-directory");
+    await mkdir(readFailurePath);
+    await assert.rejects(
+      () => new FileNoteRepository(readFailurePath).list(),
+      (error: unknown) => {
+        assert.ok(error instanceof StorageError);
+        assert.equal(error.reason, "READ_FAILED");
+        assert.equal(error.operation, "read");
+        assert.equal(error.path, readFailurePath);
+        return true;
+      },
+    );
+
+    assert.throws(
+      () => new FileNoteRepository("   "),
+      (error: unknown) => {
+        assert.ok(error instanceof StorageError);
+        assert.equal(error.reason, "INVALID_INPUT");
+        assert.equal(error.operation, "construct");
+        return true;
+      },
+    );
+  });
+});
+
+test("FileNoteRepository writes through a temp file and cleans it up on rename failure", async () => {
+  await withTempDir("file-rename-failure", async (dir) => {
+    const filePath = join(dir, "notes.json");
+    const repository = new FileNoteRepository(filePath);
+    assert.deepEqual(await repository.list(), []);
+
+    // Occupy the target path with a directory so the atomic rename fails.
+    await mkdir(filePath);
+    await assert.rejects(
+      () => repository.save(makeNote()),
+      (error: unknown) => {
+        assert.ok(error instanceof StorageError);
+        assert.equal(error.reason, "WRITE_FAILED");
+        assert.equal(error.operation, "write");
+        assert.equal(error.path, filePath);
+        return true;
+      },
+    );
+
+    assert.equal(await repository.findById("note_1"), undefined);
+    assert.deepEqual(await readdir(dir), ["notes.json"]);
+  });
+});
+
+test("FileNoteRepository rejects invalid note records before persisting", async () => {
+  await withTempDir("file-invalid-note", async (dir) => {
+    const filePath = join(dir, "notes.json");
+    const repository = new FileNoteRepository(filePath);
+    const invalid = { id: "", title: "bad" } as unknown as Note;
+
+    await assert.rejects(
+      () => repository.save(invalid),
+      (error: unknown) => {
+        assert.ok(error instanceof StorageError);
+        assert.equal(error.reason, "INVALID_INPUT");
+        assert.equal(error.operation, "validate");
+        return true;
+      },
+    );
+    await assert.rejects(stat(filePath), { code: "ENOENT" });
+    assert.deepEqual(await repository.list(), []);
+  });
+});
+
+test("FileNoteRepository.replaceAll replaces the collection atomically", async () => {
+  await withTempDir("file-replace-all", async (dir) => {
+    const storeDir = join(dir, "store");
+    const filePath = join(storeDir, "notes.json");
+    const repository = new FileNoteRepository(filePath);
+    await repository.save(makeNote({ id: "note_1" }));
+
+    const replacement = [makeNote({ id: "note_2", title: "Two" }), makeNote({ id: "note_3" })];
+    await repository.replaceAll(replacement);
+    assert.deepEqual(
+      (await repository.list()).map((note) => note.id).sort(),
+      ["note_2", "note_3"],
+    );
+    assert.deepEqual((await new FileNoteRepository(filePath).list()).map((note) => note.id).sort(), [
+      "note_2",
+      "note_3",
+    ]);
+
+    await assert.rejects(
+      () => repository.replaceAll([makeNote({ id: "dup" }), makeNote({ id: "dup" })]),
+      (error) => error instanceof StorageError && error.reason === "INVALID_INPUT",
+    );
+    await assert.rejects(
+      () => repository.replaceAll([{ id: "broken" } as unknown as Note]),
+      (error) => error instanceof StorageError && error.reason === "INVALID_INPUT",
+    );
+    assert.deepEqual((await repository.list()).map((note) => note.id).sort(), ["note_2", "note_3"]);
+
+    // Block the parent directory so persistence fails: the cache must be restored.
+    await rename(storeDir, `${storeDir}-moved`);
+    await writeFile(storeDir, "blocker", "utf8");
+    await assert.rejects(
+      () => repository.replaceAll([makeNote({ id: "note_9" })]),
+      isStorageError(/Failed to write/),
+    );
+    assert.deepEqual((await repository.list()).map((note) => note.id).sort(), ["note_2", "note_3"]);
+  });
+});

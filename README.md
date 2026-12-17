@@ -7,8 +7,8 @@
 - **领域模型**：标题、正文、标签规范化，`NoteTimestamps` 值对象，以及纯函数式创建、更新、过滤、排序、分页
 - **边界校验**：字段级校验（标题、正文、标签、ID、时间戳）与组合校验，拒绝未知字段，限制长度、标签数量、分页范围及 ID / 时间戳格式
 - **结构化校验错误**：`ValidationIssue` 携带机器可读 `code`（如 `REQUIRED`、`EMPTY`、`TOO_LONG`、`INVALID_FORMAT`、`OUT_OF_RANGE`、`UNKNOWN_FIELD`）
-- **结构化错误**：`ValidationError`、`NotFoundError`、`ConflictError`、`StorageError`
-- **存储抽象**：`NoteRepository` 接口，`InMemoryNoteRepository` 与 `FileNoteRepository`
+- **结构化错误**：`ValidationError`、`NotFoundError`、`ConflictError`、`StorageError`（带 `reason` / `path` / `operation` 细分字段）
+- **存储抽象**：`NoteRepository` 接口（含批量 `replaceAll`），`InMemoryNoteRepository`、`FileNoteRepository` 与工厂 `createNoteRepository`
 - **应用服务**：`NoteService` 统一编排校验、可注入时钟、ID 生成与仓储
 - **命令行入口**：`create`、`list`、`get`、`update`、`delete` 子命令，统一 JSON 输出
 - **测试**：Node.js 内置 `node:test`，零测试依赖
@@ -27,6 +27,8 @@ src/
     note_model.ts # 字段上限与格式常量、NoteTimestamps 值对象、规范化、实体创建与打补丁
     note.ts      # 过滤、排序、分页（并重导出 note_model 的实体与规范化函数）
   errors/        # 统一错误类型、错误判断与序列化
+    app_error.ts # AppError 基类、错误码与 isAppError
+    storage_errors.ts # StorageError、失败原因枚举、ENOENT 判断与错误包装
     validation_errors.ts # 结构化校验问题类型与工具（ValidationIssue、code、格式化）
   validation/    # 外部输入校验与规范化
     note_validator.ts # 字段级与组合校验器（草稿、补丁、查询、ID、时间戳、完整记录）

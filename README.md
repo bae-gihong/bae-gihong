@@ -157,9 +157,39 @@ JSON 文件格式（`NOTES_FILE_VERSION = 1`）：
 | 查询 `tag` | 可选字符串；规范化后 1–32 字符 |
 | 查询 `limit` / `offset` | 整数；`limit` 1–200（默认 50），`offset` ≥ 0（默认 0） |
 | 查询 `sort` / `order` | `createdAt` \| `updatedAt` \| `title`（默认 `createdAt`）；`asc` \| `desc`（默认 `desc`） |
-| `id` | 非空字符串，裁剪首尾空白后 ≤ 128 字符 |
+| `id` | 非空字符串，裁剪首尾空白后 ≤ 128 字符；须以字母或数字开头，仅允许字母、数字及 `.` `_` `:` `-` |
+| `createdAt` / `updatedAt` | 必填 ISO 8601 时间戳（必须携带 `Z` 或 `±HH:MM` 时区，校验真实日历日期、闰年与时分秒/偏移范围）；`updatedAt` 不得早于 `createdAt` |
 
 草稿、补丁与查询对象均拒绝未知字段，便于尽早发现拼写错误。
+
+### 字段级校验器
+
+除组合校验器 `validateNoteDraft`、`validateNotePatch`、`validateNoteQuery`、`validateNoteRecord` 外，校验层还导出可单独复用的字段校验器：
+
+| 校验器 | 说明 |
+| --- | --- |
+| `validateNoteTitle(input, field?)` | 必填、非空白，折叠空白后 ≤ 200 字符 |
+| `validateNoteContent(input, field?)` | 必填字符串（允许空字符串），统一换行后 ≤ 20000 字符 |
+| `validateNoteTag(input, field?)` / `validateNoteTags(input, field?)` | 单个标签非空且折叠空白并转小写后 ≤ 32 字符；标签数组 ≤ 20 个并自动去重 |
+| `validateNoteId(input)` | 裁剪首尾空白后校验长度与字符集格式 |
+| `validateTimestamp(input, field?)` / `validateNoteTimestamps(input)` | 校验 ISO 8601 格式，以及 `updatedAt >= createdAt` 的顺序约束 |
+| `validateNoteRecord(input)` | 校验完整持久化记录（含 `id` 与时间戳），`content` / `tags` 可省略并取默认值 |
+
+每个校验问题均为 `{ field, message, code? }`，其中 `code` 取值：
+`REQUIRED`、`INVALID_TYPE`、`EMPTY`、`TOO_LONG`、`TOO_MANY_ITEMS`、`OUT_OF_RANGE`、`INVALID_FORMAT`、`UNKNOWN_FIELD`。
+
+```ts
+import { ValidationError, validateNoteTitle } from "./src/index.ts";
+
+try {
+  validateNoteTitle("   ");
+} catch (error) {
+  if (error instanceof ValidationError) {
+    console.error(error.issues);
+    // [{ field: "title", message: "title must not be empty", code: "EMPTY" }]
+  }
+}
+```
 
 ## 错误处理
 

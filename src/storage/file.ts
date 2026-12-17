@@ -27,43 +27,54 @@ export function createTempFilePath(filePath: string): string {
 }
 
 function parseNote(value: unknown, index: number, filePath: string): Note {
-  const location = `notes[${index}] in ${filePath}`;
-  if (!isRecord(value)) {
-    throw new StorageError(`Invalid note entry at ${location}`);
-  }
-  const { id, title, content, tags, createdAt, updatedAt } = value;
-  if (
-    typeof id !== "string" ||
-    id.length === 0 ||
-    typeof title !== "string" ||
-    typeof content !== "string" ||
-    !Array.isArray(tags) ||
-    tags.some((tag) => typeof tag !== "string") ||
-    typeof createdAt !== "string" ||
-    typeof updatedAt !== "string"
-  ) {
-    throw new StorageError(`Invalid note entry at ${location}`);
+  if (!isNoteLike(value)) {
+    throw new StorageError(`Invalid note entry at notes[${index}] in ${filePath}`, {
+      reason: "CORRUPT_DATA",
+      path: filePath,
+      operation: "parse",
+    });
   }
   return {
-    id,
-    title,
-    content,
-    tags: [...(tags as string[])],
-    createdAt,
-    updatedAt,
+    id: value.id,
+    title: value.title,
+    content: value.content,
+    tags: [...value.tags],
+    createdAt: value.createdAt,
+    updatedAt: value.updatedAt,
   };
 }
 
 function parseNotesFile(raw: string, filePath: string): Note[] {
+  if (raw.trim().length === 0) {
+    throw new StorageError(`Notes file is empty: ${filePath}`, {
+      reason: "EMPTY_FILE",
+      path: filePath,
+      operation: "parse",
+    });
+  }
+
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch (error) {
-    throw new StorageError(`Failed to parse notes file: ${filePath}`, { cause: error });
+    throw new StorageError(`Failed to parse notes file: ${filePath}`, {
+      cause: error,
+      reason: "PARSE_FAILED",
+      path: filePath,
+      operation: "parse",
+    });
   }
-  if (!isRecord(parsed) || parsed.version !== NOTES_FILE_VERSION || !Array.isArray(parsed.notes)) {
+
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    Array.isArray(parsed) ||
+    (parsed as { version?: unknown }).version !== NOTES_FILE_VERSION ||
+    !Array.isArray((parsed as { notes?: unknown }).notes)
+  ) {
     throw new StorageError(
       `Unsupported notes file format: ${filePath} (expected version ${NOTES_FILE_VERSION})`,
+      { reason: "UNSUPPORTED_FORMAT", path: filePath, operation: "parse" },
     );
   }
   const notes = parsed.notes.map((entry, index) => parseNote(entry, index, filePath));

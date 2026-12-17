@@ -34,6 +34,10 @@ src/
     note_validator.ts # 字段级与组合校验器（草稿、补丁、查询、ID、时间戳、完整记录）
     index.ts     # 校验层公共出口
   storage/       # NoteRepository 接口、内存实现与文件实现
+    repository.ts # NoteRepository 接口、记录结构守卫与批量校验
+    memory.ts    # InMemoryNoteRepository（默认实现）
+    file.ts      # FileNoteRepository（懒加载、原子写入、回滚）
+    index.ts     # 仓储工厂 createNoteRepository 与存储层出口
   service/       # NoteService：校验 -> 领域逻辑 -> 仓储
   index.ts       # 公共 API 入口
   cli.ts         # 命令行入口
@@ -140,12 +144,32 @@ JSON 文件格式（`NOTES_FILE_VERSION = 1`）：
 `FileNoteRepository` 行为约定：
 
 - 文件不存在视为空仓库，首次写入时自动创建目录与文件
-- 写入采用「临时文件 + 重命名」的原子方式，同一实例内的写操作串行执行
-- 加载时校验 `version`、条目结构与 `id` 唯一性；文件损坏或格式不兼容时抛出 `StorageError`，不会覆盖原文件
-- 写入失败时回滚内存缓存，保证缓存与磁盘一致
+- 写入采用「唯一临时文件 + fsync + 重命名」的原子方式，同一实例内的写操作串行执行；失败时清理临时文件，不留下半写入状态
+- 加载时校验 `version`、条目结构与 `id` 唯一性；文件为空、JSON 损坏、条目非法、`id` 重复或版本不兼容时抛出带 `reason` 的 `StorageError`，不会覆盖原文件
+- 写入或删除失败时回滚内存缓存（`replaceAll` 同样回滚到完整快照），保证缓存与磁盘一致
+- 空仓库对应 `{ "version": 1, "notes": [] }`；写入空集合同样生成合法文件
 - 假定单进程单写者，不支持多进程并发写同一文件
 
-`InMemoryNoteRepository` 与 `FileNoteRepository` 均返回防御性拷贝，外部修改查询结果不会影响仓库内部状态。
+`InMemoryNoteRepository` 与 `FileNoteRepository` 均返回防御性拷贝，外部修改查询结果不会影响仓库内部状态；两者都实现 `replaceAll(notes)` 批量替换，并拒绝非法记录或重复 `id`（`StorageError`，`reason: "INVALID_INPUT"`）。
+
+`createNoteRepository({ filePath?, initialNotes? })` 是默认工厂：传入 `filePath` 时返回 `FileNoteRepository`（空白路径抛 `StorageError`），否则返回 `InMemoryNoteRepository`。
+
+### 存储错误细分
+
+`StorageError` 额外暴露 `reason`、`path`、`operation` 三个只读字段，并同步写入 `details`（未显式传入 `details` 时）：
+
+| `reason` | `operation` | 场景 |
+| --- | --- | --- |
+| `INVALID_INPUT` | `construct` / `validate` | 仓储路径为空、保存或批量替换的记录结构非法或 `id` 重复 |
+| `READ_FAILED` | `read` | 读取数据文件失败（非 `ENOENT`，如权限或路径是目录） |
+| `EMPTY_FILE` | `parse` | 数据文件为空或仅含空白字符 |
+| `PARSE_FAILED` | `parse` | 数据文件不是合法 JSON，`cause` 保留原始 `SyntaxError` |
+| `UNSUPPORTED_FORMAT` | `parse` | `version` 不匹配或顶层结构非法 |
+| `CORRUPT_DATA` | `parse` | 条目字段类型非法 |
+| `DUPLICATE_ID` | `parse` | 文件中存在重复的笔记 `id` |
+| `WRITE_FAILED` | `write` | 创建目录、写临时文件、fsync 或重命名失败 |
+
+可配合 `isStorageError`、`isFileNotFoundError`、`wrapStorageError`、`createStorageErrorDetails` 使用；`wrapStorageError` 遇到已是 `StorageError` 的错误会原样返回，避免重复包装。
 
 ## 校验规则
 
@@ -202,9 +226,11 @@ try {
 | `ValidationError` | `VALIDATION_ERROR` | 输入不合法；`issues` 列出 `{ field, message, code? }`，可用 `createValidationIssue` / `formatValidationIssues` 构建与格式化 |
 | `NotFoundError` | `NOT_FOUND` | 笔记不存在 |
 | `ConflictError` | `CONFLICT` | 生成的 `id` 已存在 |
-| `StorageError` | `STORAGE_ERROR` | 文件读取 / 解析 / 写入失败或格式不兼容 |
+| `StorageError` | `STORAGE_ERROR` | 文件读取 / 解析 / 校验 / 写入失败；`reason`（如 `EMPTY_FILE`、`PARSE_FAILED`、`WRITE_FAILED`）标识具体原因，`path` 与 `operation` 定位上下文 |
 
 `ValidationError` 在构造时复制问题列表（包含 `code`），外部修改原始数组或问题对象不会影响已抛出的错误。
+
+`StorageError` 同样保留原始 `cause`，可通过 `isStorageError(error)` 判断，或使用 `serializeError` 输出包含 `details`（`reason` / `path` / `operation`）的结构化结果。
 
 ## 开发与测试约定
 

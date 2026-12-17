@@ -14,6 +14,12 @@ import {
   validateNoteId,
   validateNotePatch,
   validateNoteQuery,
+  validateNoteRecord,
+  validateNoteTag,
+  validateNoteTags,
+  validateNoteTitle,
+  validateNoteTimestamps,
+  validateTimestamp,
 } from "../src/validation/index.ts";
 
 function expectValidationError(action: () => unknown): ValidationError {
@@ -228,4 +234,235 @@ test("validateNoteId trims valid identifiers and rejects invalid ones", () => {
     const error = expectValidationError(() => validateNoteId(input));
     expectIssue(error, "id");
   }
+});
+
+test("validateNoteDraft issues carry structured codes", () => {
+  const error = expectValidationError(() =>
+    validateNoteDraft({ title: "  ", content: 5, tags: ["ok", "   "], extra: true }),
+  );
+  const codes = new Map(error.issues.map((issue) => [issue.field, issue.code]));
+  assert.equal(codes.get("title"), "EMPTY");
+  assert.equal(codes.get("content"), "INVALID_TYPE");
+  assert.equal(codes.get("tags[1]"), "EMPTY");
+  assert.equal(codes.get("extra"), "UNKNOWN_FIELD");
+
+  const missing = expectValidationError(() => validateNoteDraft({}));
+  assert.deepEqual(missing.issues, [
+    { field: "title", message: "title is required", code: "REQUIRED" },
+  ]);
+});
+
+test("length and count limits report TOO_LONG and TOO_MANY_ITEMS codes", () => {
+  const title = expectValidationError(() =>
+    validateNoteDraft({ title: "a".repeat(MAX_TITLE_LENGTH + 1) }),
+  );
+  assert.equal(title.issues[0]?.code, "TOO_LONG");
+
+  const content = expectValidationError(() =>
+    validateNoteDraft({ title: "ok", content: "a".repeat(MAX_CONTENT_LENGTH + 1) }),
+  );
+  assert.equal(content.issues[0]?.code, "TOO_LONG");
+
+  const tags = expectValidationError(() =>
+    validateNoteDraft({
+      title: "ok",
+      tags: Array.from({ length: MAX_TAGS + 1 }, (_, index) => `t${index}`),
+    }),
+  );
+  assert.equal(tags.issues[0]?.code, "TOO_MANY_ITEMS");
+
+  const tag = expectValidationError(() =>
+    validateNoteDraft({ title: "ok", tags: ["t".repeat(MAX_TAG_LENGTH + 1)] }),
+  );
+  assert.equal(tag.issues[0]?.field, "tags[0]");
+  assert.equal(tag.issues[0]?.code, "TOO_LONG");
+});
+
+test("validateNoteQuery reports range and format codes", () => {
+  const limit = expectValidationError(() => validateNoteQuery({ limit: 0 }));
+  assert.equal(limit.issues[0]?.code, "OUT_OF_RANGE");
+
+  const limitType = expectValidationError(() => validateNoteQuery({ limit: 1.5 }));
+  assert.equal(limitType.issues[0]?.code, "INVALID_TYPE");
+
+  const offset = expectValidationError(() => validateNoteQuery({ offset: -1 }));
+  assert.equal(offset.issues[0]?.code, "OUT_OF_RANGE");
+
+  const sort = expectValidationError(() => validateNoteQuery({ sort: "id" }));
+  assert.equal(sort.issues[0]?.code, "INVALID_FORMAT");
+
+  const order = expectValidationError(() => validateNoteQuery({ order: "up" }));
+  assert.equal(order.issues[0]?.code, "INVALID_FORMAT");
+});
+
+test("field validators normalize individual title, content and tag values", () => {
+  assert.equal(validateNoteTitle("  Hello   world "), "Hello world");
+  assert.equal(validateNoteContent(" a\r\nb "), "a\nb");
+  assert.equal(validateNoteTag("  Dev "), "dev");
+  assert.deepEqual(validateNoteTags([" Dev ", "dev", "Docs"]), ["dev", "docs"]);
+});
+
+test("field validators reject invalid values with structured issues", () => {
+  const title = expectValidationError(() => validateNoteTitle("   "));
+  assert.deepEqual(title.issues, [
+    { field: "title", message: "title must not be empty", code: "EMPTY" },
+  ]);
+  assert.equal(expectValidationError(() => validateNoteTitle(42)).issues[0]?.code, "INVALID_TYPE");
+  assert.equal(
+    expectValidationError(() => validateNoteTitle("a".repeat(MAX_TITLE_LENGTH + 1))).issues[0]?.code,
+    "TOO_LONG",
+  );
+  assert.equal(expectValidationError(() => validateNoteContent(7)).issues[0]?.code, "INVALID_TYPE");
+  assert.equal(expectValidationError(() => validateNoteTag(" ")).issues[0]?.code, "EMPTY");
+  assert.equal(expectValidationError(() => validateNoteTag(5)).issues[0]?.code, "INVALID_TYPE");
+  assert.equal(expectValidationError(() => validateNoteTags(undefined)).issues[0]?.code, "REQUIRED");
+  assert.equal(expectValidationError(() => validateNoteTags("dev")).issues[0]?.code, "INVALID_TYPE");
+});
+
+test("validateNoteId enforces identifier format boundaries", () => {
+  assert.equal(validateNoteId(" note-1:a.b_c "), "note-1:a.b_c");
+
+  for (const input of ["note 1", "note/1", "_note", "-note", ":note", "note\n1", "note\t1"]) {
+    const error = expectValidationError(() => validateNoteId(input));
+    assert.equal(
+      error.issues[0]?.code,
+      "INVALID_FORMAT",
+      `expected INVALID_FORMAT for ${JSON.stringify(input)}`,
+    );
+  }
+
+  assert.equal(expectValidationError(() => validateNoteId("   ")).issues[0]?.code, "EMPTY");
+  assert.equal(expectValidationError(() => validateNoteId(42)).issues[0]?.code, "INVALID_TYPE");
+  assert.equal(expectValidationError(() => validateNoteId(undefined)).issues[0]?.code, "REQUIRED");
+  assert.equal(
+    expectValidationError(() => validateNoteId("x".repeat(MAX_NOTE_ID_LENGTH + 1))).issues[0]?.code,
+    "TOO_LONG",
+  );
+});
+
+test("validateTimestamp validates required, blank and ISO format boundaries", () => {
+  assert.equal(validateTimestamp(" 2026-12-16T00:00:00Z "), "2026-12-16T00:00:00Z");
+  assert.equal(validateTimestamp("2026-12-16T08:00:00+08:00"), "2026-12-16T08:00:00+08:00");
+
+  const required = expectValidationError(() => validateTimestamp(undefined, "createdAt"));
+  assert.deepEqual(required.issues, [
+    { field: "createdAt", message: "createdAt is required", code: "REQUIRED" },
+  ]);
+  assert.equal(expectValidationError(() => validateTimestamp(12345)).issues[0]?.code, "INVALID_TYPE");
+  assert.equal(expectValidationError(() => validateTimestamp("   ")).issues[0]?.code, "EMPTY");
+  assert.equal(
+    expectValidationError(() => validateTimestamp("2026-02-30T00:00:00Z")).issues[0]?.code,
+    "INVALID_FORMAT",
+  );
+  assert.equal(
+    expectValidationError(() => validateTimestamp("2026-12-16T00:00:00")).issues[0]?.code,
+    "INVALID_FORMAT",
+  );
+});
+
+test("validateNoteTimestamps requires both values and enforces ordering", () => {
+  assert.deepEqual(
+    validateNoteTimestamps({
+      createdAt: "2026-12-16T00:00:00Z",
+      updatedAt: "2026-12-16T01:00:00Z",
+    }),
+    { createdAt: "2026-12-16T00:00:00Z", updatedAt: "2026-12-16T01:00:00Z" },
+  );
+  assert.deepEqual(
+    validateNoteTimestamps({
+      createdAt: "2026-12-16T08:00:00+08:00",
+      updatedAt: "2026-12-16T00:00:00Z",
+    }),
+    { createdAt: "2026-12-16T08:00:00+08:00", updatedAt: "2026-12-16T00:00:00Z" },
+  );
+
+  const before = expectValidationError(() =>
+    validateNoteTimestamps({
+      createdAt: "2026-12-16T02:00:00Z",
+      updatedAt: "2026-12-16T01:00:00Z",
+    }),
+  );
+  expectIssue(before, "updatedAt", /earlier/);
+  assert.equal(before.issues[0]?.code, "OUT_OF_RANGE");
+
+  const offsetBefore = expectValidationError(() =>
+    validateNoteTimestamps({
+      createdAt: "2026-12-16T02:00:00Z",
+      updatedAt: "2026-12-16T09:00:00+08:00",
+    }),
+  );
+  assert.equal(offsetBefore.issues[0]?.code, "OUT_OF_RANGE");
+
+  const missing = expectValidationError(() =>
+    validateNoteTimestamps({ createdAt: "2026-12-16T00:00:00Z" }),
+  );
+  expectIssue(missing, "updatedAt", /required/);
+  assert.equal(missing.issues[0]?.code, "REQUIRED");
+
+  const notObject = expectValidationError(() => validateNoteTimestamps([]));
+  assert.equal(notObject.issues[0]?.code, "INVALID_TYPE");
+
+  const unknown = expectValidationError(() =>
+    validateNoteTimestamps({
+      createdAt: "2026-12-16T00:00:00Z",
+      updatedAt: "2026-12-16T00:00:00Z",
+      extra: 1,
+    }),
+  );
+  assert.equal(unknown.issues[0]?.field, "extra");
+  assert.equal(unknown.issues[0]?.code, "UNKNOWN_FIELD");
+});
+
+test("validateNoteRecord normalizes complete persisted records", () => {
+  const record = validateNoteRecord({
+    id: " note_1 ",
+    title: "  First   note ",
+    content: " line1\r\nline2 ",
+    tags: [" Dev ", "dev"],
+    createdAt: "2026-12-16T00:00:00Z",
+    updatedAt: "2026-12-16T01:00:00Z",
+  });
+
+  assert.deepEqual(record, {
+    id: "note_1",
+    title: "First note",
+    content: "line1\nline2",
+    tags: ["dev"],
+    createdAt: "2026-12-16T00:00:00Z",
+    updatedAt: "2026-12-16T01:00:00Z",
+  });
+});
+
+test("validateNoteRecord defaults optional fields and reports all field errors", () => {
+  const minimal = validateNoteRecord({
+    id: "n1",
+    title: "Minimal",
+    createdAt: "2026-12-16T00:00:00Z",
+    updatedAt: "2026-12-16T00:00:00Z",
+  });
+  assert.equal(minimal.content, "");
+  assert.deepEqual(minimal.tags, []);
+
+  const error = expectValidationError(() =>
+    validateNoteRecord({
+      id: "bad id",
+      title: " ",
+      content: 9,
+      tags: "dev",
+      createdAt: "yesterday",
+      updatedAt: "2026-12-16T00:00:00Z",
+      extra: true,
+    }),
+  );
+  expectIssue(error, "id");
+  expectIssue(error, "title");
+  expectIssue(error, "content");
+  expectIssue(error, "tags");
+  expectIssue(error, "createdAt");
+  expectIssue(error, "extra");
+  assert.equal(error.issues.find((issue) => issue.field === "id")?.code, "INVALID_FORMAT");
+  assert.equal(error.issues.find((issue) => issue.field === "createdAt")?.code, "INVALID_FORMAT");
+
+  expectIssue(expectValidationError(() => validateNoteRecord(null)), "note", /object/);
+  expectIssue(expectValidationError(() => validateNoteRecord([])), "note", /object/);
 });

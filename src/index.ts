@@ -4,15 +4,23 @@ export {
   NotFoundError,
   StorageError,
   ValidationError,
+  createStorageErrorDetails,
   createValidationIssue,
   formatValidationIssues,
   isAppError,
+  isFileNotFoundError,
+  isStorageError,
   serializeError,
+  wrapStorageError,
 } from "./errors/index.ts";
 export type {
   AppErrorCode,
   AppErrorOptions,
   SerializedError,
+  StorageErrorDetails,
+  StorageErrorOptions,
+  StorageErrorReason,
+  StorageOperation,
   ValidationErrorDetails,
   ValidationIssue,
   ValidationIssueCode,
@@ -73,9 +81,17 @@ export {
   validateTimestamp,
 } from "./validation/index.ts";
 
-export { FileNoteRepository, NOTES_FILE_VERSION } from "./storage/file.ts";
-export { InMemoryNoteRepository } from "./storage/memory.ts";
-export type { NoteRepository } from "./storage/repository.ts";
+export {
+  FileNoteRepository,
+  InMemoryNoteRepository,
+  NOTES_FILE_VERSION,
+  cloneCheckedNotes,
+  cloneNotes,
+  createNoteRepository,
+  createTempFilePath,
+  isNoteLike,
+} from "./storage/index.ts";
+export type { CreateNoteRepositoryOptions, NoteRepository, NoteCollectionCheckOptions } from "./storage/index.ts";
 
 export { NoteService, createRandomIdGenerator, systemClock } from "./service/note-service.ts";
 export type { NoteServiceOptions } from "./service/note-service.ts";

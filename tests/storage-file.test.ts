@@ -133,32 +133,40 @@ test("FileNoteRepository rejects unsupported or invalid file contents", async ()
 
 test("FileNoteRepository rolls back the cache when saving fails", async () => {
   await withTempDir("file-save-rollback", async (dir) => {
-    const filePath = join(dir, "notes.json");
+    const blockedParent = join(dir, "blocked");
+    const filePath = join(blockedParent, "notes.json");
     const repository = new FileNoteRepository(filePath);
     assert.deepEqual(await repository.list(), []);
 
-    await mkdir(`${filePath}.${process.pid}.tmp`);
+    // A regular file where the parent directory is expected makes mkdir fail.
+    await writeFile(blockedParent, "blocker", "utf8");
     await assert.rejects(() => repository.save(makeNote()), isStorageError(/Failed to write/));
 
     assert.equal(await repository.findById("note_1"), undefined);
     assert.deepEqual(await repository.list(), []);
-    await assert.rejects(stat(filePath), { code: "ENOENT" });
+    assert.equal(await readFile(blockedParent, "utf8"), "blocker");
   });
 });
 
 test("FileNoteRepository rolls back the cache when deleting fails", async () => {
   await withTempDir("file-delete-rollback", async (dir) => {
-    const filePath = join(dir, "notes.json");
+    const storeDir = join(dir, "store");
+    const filePath = join(storeDir, "notes.json");
     const seed = new FileNoteRepository(filePath);
     await seed.save(makeNote());
 
     const repository = new FileNoteRepository(filePath);
     assert.deepEqual(await repository.list(), [makeNote()]);
 
-    await mkdir(`${filePath}.${process.pid}.tmp`);
+    const movedDir = join(dir, "store-moved");
+    await rename(storeDir, movedDir);
+    await writeFile(storeDir, "blocker", "utf8");
     await assert.rejects(() => repository.deleteById("note_1"), isStorageError(/Failed to write/));
 
     assert.deepEqual(await repository.findById("note_1"), makeNote());
+
+    await rm(storeDir, { force: true });
+    await rename(movedDir, storeDir);
     const reloaded = new FileNoteRepository(filePath);
     assert.deepEqual(await reloaded.list(), [makeNote()]);
   });

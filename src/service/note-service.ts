@@ -43,6 +43,11 @@ interface RepositoryCallOptions {
 /**
  * Application service that orchestrates validation, domain logic and persistence.
  * All inputs are treated as untrusted and validated at this boundary.
+ *
+ * Errors from collaborators are normalized through `mapServiceError`: expected
+ * `AppError` instances propagate unchanged, duplicate-id storage failures on
+ * write paths become `ConflictError`, and unexpected failures become
+ * `ServiceError` with the original value preserved as `cause`.
  */
 export class NoteService {
   #repository: NoteRepository;
@@ -78,20 +83,26 @@ export class NoteService {
   }
 
   async createNote(input: unknown): Promise<Note> {
-    const draft = validateNoteDraft(input);
-    const id = validateNoteId(this.#idGenerator.next());
-    const existing = await this.#repository.findById(id);
+    const draft = validateCreateNoteRequest(input);
+    const id = this.#generateId();
+    const existing = await this.#findNote("repository.findById", id);
     if (existing !== undefined) {
       throw new ConflictError("Note", id);
     }
-    const note = createNote(draft, { id, now: this.#clock.now() });
-    await this.#repository.save(note);
+    const now = this.#readClock();
+    const note = createNote(draft, { id, now });
+    await this.#callRepository(
+      "repository.save",
+      id,
+      () => this.#repository.save(note),
+      { mapDuplicateIdToConflict: true },
+    );
     return cloneNote(note);
   }
 
   async getNote(id: unknown): Promise<Note> {
-    const normalizedId = validateNoteId(id);
-    const note = await this.#repository.findById(normalizedId);
+    const normalizedId = validateGetNoteRequest(id);
+    const note = await this.#findNote("repository.findById", normalizedId);
     if (note === undefined) {
       throw new NotFoundError("Note", normalizedId);
     }
@@ -99,9 +110,8 @@ export class NoteService {
   }
 
   async updateNote(id: unknown, patch: unknown): Promise<Note> {
-    const normalizedId = validateNoteId(id);
-    const validatedPatch = validateNotePatch(patch);
-    const existing = await this.#repository.findById(normalizedId);
+    const request = validateUpdateNoteRequest(id, patch);
+    const existing = await this.#findNote("repository.findById", request.id);
     if (existing === undefined) {
       throw new NotFoundError("Note", normalizedId);
     }

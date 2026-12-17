@@ -1,5 +1,24 @@
+import { AppError } from "./app_error.ts";
+import type { AppErrorCode } from "./app_error.ts";
 import { copyValidationIssues } from "./validation_errors.ts";
 import type { ValidationIssue } from "./validation_errors.ts";
+
+export { AppError, isAppError } from "./app_error.ts";
+export type { AppErrorCode, AppErrorOptions } from "./app_error.ts";
+
+export {
+  createStorageErrorDetails,
+  isFileNotFoundError,
+  isStorageError,
+  StorageError,
+  wrapStorageError,
+} from "./storage_errors.ts";
+export type {
+  StorageErrorDetails,
+  StorageErrorOptions,
+  StorageErrorReason,
+  StorageOperation,
+} from "./storage_errors.ts";
 
 export {
   createValidationIssue,
@@ -11,39 +30,11 @@ export type {
   ValidationIssueCode,
 } from "./validation_errors.ts";
 
-export type AppErrorCode =
-  | "VALIDATION_ERROR"
-  | "NOT_FOUND"
-  | "CONFLICT"
-  | "STORAGE_ERROR";
-
 export interface SerializedError {
   name: string;
   code: AppErrorCode | "UNKNOWN_ERROR";
   message: string;
   details?: unknown;
-}
-
-export interface AppErrorOptions {
-  code: AppErrorCode;
-  details?: unknown;
-  cause?: unknown;
-}
-
-/**
- * Base class for all expected application failures.
- * Every subclass carries a stable machine-readable `code` and optional `details`.
- */
-export class AppError extends Error {
-  readonly code: AppErrorCode;
-  readonly details: unknown;
-
-  constructor(message: string, options: AppErrorOptions) {
-    super(message, options.cause === undefined ? undefined : { cause: options.cause });
-    this.name = "AppError";
-    this.code = options.code;
-    this.details = options.details;
-  }
 }
 
 export class ValidationError extends AppError {
@@ -82,17 +73,6 @@ export class ConflictError extends AppError {
     this.resource = resource;
     this.key = key;
   }
-}
-
-export class StorageError extends AppError {
-  constructor(message: string, options: { cause?: unknown; details?: unknown } = {}) {
-    super(message, { code: "STORAGE_ERROR", cause: options.cause, details: options.details });
-    this.name = "StorageError";
-  }
-}
-
-export function isAppError(error: unknown): error is AppError {
-  return error instanceof AppError;
 }
 
 export function serializeError(error: unknown): SerializedError {

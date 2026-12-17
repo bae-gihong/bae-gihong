@@ -197,10 +197,12 @@ try {
 
 | 错误类 | code | 场景 |
 | --- | --- | --- |
-| `ValidationError` | `VALIDATION_ERROR` | 输入不合法；`issues` 列出 `{ field, message }` |
+| `ValidationError` | `VALIDATION_ERROR` | 输入不合法；`issues` 列出 `{ field, message, code? }`，可用 `createValidationIssue` / `formatValidationIssues` 构建与格式化 |
 | `NotFoundError` | `NOT_FOUND` | 笔记不存在 |
 | `ConflictError` | `CONFLICT` | 生成的 `id` 已存在 |
 | `StorageError` | `STORAGE_ERROR` | 文件读取 / 解析 / 写入失败或格式不兼容 |
+
+`ValidationError` 在构造时复制问题列表（包含 `code`），外部修改原始数组或问题对象不会影响已抛出的错误。
 
 ## 开发与测试约定
 

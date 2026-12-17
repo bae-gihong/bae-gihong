@@ -1,8 +1,10 @@
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
 import { dirname } from "node:path";
 import { cloneNote } from "../core/note.ts";
 import type { Note } from "../core/types.ts";
-import { StorageError } from "../errors/index.ts";
+import { isFileNotFoundError, StorageError, wrapStorageError } from "../errors/storage_errors.ts";
+import { cloneCheckedNotes, isNoteLike } from "./repository.ts";
 import type { NoteRepository } from "./repository.ts";
 
 export const NOTES_FILE_VERSION = 1;
@@ -12,17 +14,16 @@ interface NotesFilePayload {
   notes: Note[];
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+let tempFileSequence = 0;
 
-function isFileNotFound(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "ENOENT"
-  );
+/**
+ * Builds a collision resistant temporary path next to `filePath`.
+ * Keeping the temp file in the same directory guarantees `rename` stays on one volume.
+ */
+export function createTempFilePath(filePath: string): string {
+  tempFileSequence += 1;
+  const nonce = Math.random().toString(36).slice(2, 10);
+  return `${filePath}.${process.pid}.${tempFileSequence}.${nonce}.tmp`;
 }
 
 function parseNote(value: unknown, index: number, filePath: string): Note {

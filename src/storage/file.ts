@@ -235,11 +235,14 @@ export class FileNoteRepository implements NoteRepository {
         this.#cache = new Map();
         return;
       }
-      if (error instanceof StorageError) {
-        throw error;
-      }
-      throw new StorageError(`Failed to read notes file: ${this.#filePath}`, { cause: error });
+      throw wrapStorageError(error, `Failed to read notes file: ${this.#filePath}`, {
+        reason: "READ_FAILED",
+        path: this.#filePath,
+        operation: "read",
+      });
     }
+    const notes = parseNotesFile(raw, this.#filePath);
+    this.#cache = new Map(notes.map((note) => [note.id, note]));
   }
 
   async #persist(): Promise<void> {
@@ -248,14 +251,27 @@ export class FileNoteRepository implements NoteRepository {
       notes: [...this.#cache.values()].map(cloneNote),
     };
     const serialized = `${JSON.stringify(payload, null, 2)}\n`;
-    const tempPath = `${this.#filePath}.${process.pid}.tmp`;
+    const tempPath = createTempFilePath(this.#filePath);
+    let handle: FileHandle | undefined;
+
     try {
       await mkdir(dirname(this.#filePath), { recursive: true });
-      await writeFile(tempPath, serialized, "utf8");
+      handle = await open(tempPath, "w");
+      await handle.writeFile(serialized, "utf8");
+      await handle.sync();
+      await handle.close();
+      handle = undefined;
       await rename(tempPath, this.#filePath);
     } catch (error) {
+      if (handle !== undefined) {
+        await handle.close().catch(() => undefined);
+      }
       await rm(tempPath, { force: true }).catch(() => undefined);
-      throw new StorageError(`Failed to write notes file: ${this.#filePath}`, { cause: error });
+      throw wrapStorageError(error, `Failed to write notes file: ${this.#filePath}`, {
+        reason: "WRITE_FAILED",
+        path: this.#filePath,
+        operation: "write",
+      });
     }
   }
 }

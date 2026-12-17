@@ -4,8 +4,9 @@
 
 ## 功能概览
 
-- **领域逻辑**：标题、正文、标签规范化，以及纯函数式创建、更新、过滤、排序、分页
-- **边界校验**：拒绝未知字段，限制长度、标签数量与分页范围，输出结构化校验问题
+- **领域模型**：标题、正文、标签规范化，`NoteTimestamps` 值对象，以及纯函数式创建、更新、过滤、排序、分页
+- **边界校验**：字段级校验（标题、正文、标签、ID、时间戳）与组合校验，拒绝未知字段，限制长度、标签数量、分页范围及 ID / 时间戳格式
+- **结构化校验错误**：`ValidationIssue` 携带机器可读 `code`（如 `REQUIRED`、`EMPTY`、`TOO_LONG`、`INVALID_FORMAT`、`OUT_OF_RANGE`、`UNKNOWN_FIELD`）
 - **结构化错误**：`ValidationError`、`NotFoundError`、`ConflictError`、`StorageError`
 - **存储抽象**：`NoteRepository` 接口，`InMemoryNoteRepository` 与 `FileNoteRepository`
 - **应用服务**：`NoteService` 统一编排校验、可注入时钟、ID 生成与仓储
@@ -23,9 +24,13 @@
 src/
   core/          # 领域模型与纯函数逻辑
     types.ts     # Note、查询、分页、Clock、IdGenerator 等类型
-    note.ts      # 规范化、创建、补丁、过滤、排序、分页
+    note_model.ts # 字段上限与格式常量、NoteTimestamps 值对象、规范化、实体创建与打补丁
+    note.ts      # 过滤、排序、分页（并重导出 note_model 的实体与规范化函数）
   errors/        # 统一错误类型、错误判断与序列化
-  validation/    # 外部输入校验与规范化（草稿、补丁、查询、ID）
+    validation_errors.ts # 结构化校验问题类型与工具（ValidationIssue、code、格式化）
+  validation/    # 外部输入校验与规范化
+    note_validator.ts # 字段级与组合校验器（草稿、补丁、查询、ID、时间戳、完整记录）
+    index.ts     # 校验层公共出口
   storage/       # NoteRepository 接口、内存实现与文件实现
   service/       # NoteService：校验 -> 领域逻辑 -> 仓储
   index.ts       # 公共 API 入口

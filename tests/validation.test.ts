@@ -9,6 +9,7 @@ import {
   MAX_TAGS,
   MAX_TAG_LENGTH,
   MAX_TITLE_LENGTH,
+  validateNoteContent,
   validateNoteDraft,
   validateNoteId,
   validateNotePatch,

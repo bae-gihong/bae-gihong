@@ -79,3 +79,37 @@ test("serializeError returns structured data for known and unknown errors", () =
   const primitive = serializeError("plain failure");
   assert.deepEqual(primitive, { name: "Error", code: "UNKNOWN_ERROR", message: "plain failure" });
 });
+
+test("ValidationError preserves structured issue codes and copies them defensively", () => {
+  const issues = [
+    { field: "title", message: "title is required", code: "REQUIRED" as const },
+    { field: "extra", message: 'unknown field "extra"', code: "UNKNOWN_FIELD" as const },
+  ];
+  const error = new ValidationError(issues, "Invalid note draft");
+
+  assert.equal(error.message, "Invalid note draft");
+  assert.deepEqual(error.issues, issues);
+  assert.deepEqual(error.details, { issues });
+
+  issues[0]!.message = "mutated";
+  assert.equal(error.issues[0]?.message, "title is required");
+});
+
+test("validation issue helpers create, format and copy structured issues", () => {
+  const issue = createValidationIssue("limit", "limit must be between 1 and 200", "OUT_OF_RANGE");
+  assert.deepEqual(issue, {
+    field: "limit",
+    message: "limit must be between 1 and 200",
+    code: "OUT_OF_RANGE",
+  });
+
+  const bare = createValidationIssue("title", "title is required");
+  assert.deepEqual(bare, { field: "title", message: "title is required" });
+  assert.equal("code" in bare, false);
+
+  assert.equal(
+    formatValidationIssues([issue, { field: "title", message: "title is required", code: "REQUIRED" }]),
+    "limit: limit must be between 1 and 200; title: title is required",
+  );
+  assert.equal(formatValidationIssues([]), "");
+});

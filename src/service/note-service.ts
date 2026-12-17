@@ -1,13 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { applyNotePatch, cloneNote, createNote, queryNotes } from "../core/note.ts";
 import type { Clock, IdGenerator, Note, NotePage } from "../core/types.ts";
-import { ConflictError, NotFoundError } from "../errors/index.ts";
+import {
+  ConflictError,
+  NotFoundError,
+  ServiceError,
+  mapServiceError,
+} from "../errors/index.ts";
+import { isNoteLike } from "../storage/repository.ts";
 import type { NoteRepository } from "../storage/repository.ts";
 import {
-  validateNoteDraft,
-  validateNoteId,
-  validateNotePatch,
-  validateNoteQuery,
+  validateClockTimestamp,
+  validateCreateNoteRequest,
+  validateDeleteNoteRequest,
+  validateGeneratedNoteId,
+  validateGetNoteRequest,
+  validateListNotesRequest,
+  validateNoteTimestamps,
+  validateUpdateNoteRequest,
 } from "../validation/index.ts";
 
 export const systemClock: Clock = {
@@ -24,6 +34,10 @@ export interface NoteServiceOptions {
   repository: NoteRepository;
   clock?: Clock;
   idGenerator?: IdGenerator;
+}
+
+interface RepositoryCallOptions {
+  mapDuplicateIdToConflict?: boolean;
 }
 
 /**

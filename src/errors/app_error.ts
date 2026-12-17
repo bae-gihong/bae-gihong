@@ -3,6 +3,7 @@ export type AppErrorCode =
   | "VALIDATION_ERROR"
   | "NOT_FOUND"
   | "CONFLICT"
+  | "SERVICE_ERROR"
   | "STORAGE_ERROR";
 
 export interface AppErrorOptions {

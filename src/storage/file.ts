@@ -155,9 +155,9 @@ export class FileNoteRepository implements NoteRepository {
         await this.#persist();
       } catch (error) {
         if (previous === undefined) {
-          this.#cache.delete(note.id);
+          this.#cache.delete(snapshot.id);
         } else {
-          this.#cache.set(note.id, previous);
+          this.#cache.set(snapshot.id, previous);
         }
         throw error;
       }
@@ -179,6 +179,25 @@ export class FileNoteRepository implements NoteRepository {
         throw error;
       }
       return true;
+    });
+  }
+
+  async replaceAll(notes: readonly Note[]): Promise<void> {
+    const next = cloneCheckedNotes(notes, {
+      path: this.#filePath,
+      invalidEntryReason: "INVALID_INPUT",
+      duplicateIdReason: "INVALID_INPUT",
+    });
+    await this.#enqueue(async () => {
+      await this.#ensureLoaded();
+      const previous = this.#cache;
+      this.#cache = new Map(next.map((note) => [note.id, note]));
+      try {
+        await this.#persist();
+      } catch (error) {
+        this.#cache = previous;
+        throw error;
+      }
     });
   }
 
@@ -208,12 +227,12 @@ export class FileNoteRepository implements NoteRepository {
   }
 
   async #load(): Promise<void> {
+    let raw: string;
     try {
-      const raw = await readFile(this.#filePath, "utf8");
-      const notes = parseNotesFile(raw, this.#filePath);
-      this.#cache = new Map(notes.map((note) => [note.id, note]));
+      raw = await readFile(this.#filePath, "utf8");
     } catch (error) {
-      if (isFileNotFound(error)) {
+      if (isFileNotFoundError(error)) {
+        this.#cache = new Map();
         return;
       }
       if (error instanceof StorageError) {

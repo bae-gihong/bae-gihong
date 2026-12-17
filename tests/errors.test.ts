@@ -6,10 +6,14 @@ import {
   NotFoundError,
   StorageError,
   ValidationError,
+  createStorageErrorDetails,
   createValidationIssue,
   formatValidationIssues,
   isAppError,
+  isFileNotFoundError,
+  isStorageError,
   serializeError,
+  wrapStorageError,
 } from "../src/errors/index.ts";
 
 test("ValidationError copies issues and exposes them through details", () => {
@@ -53,6 +57,62 @@ test("StorageError keeps the original cause", () => {
   assert.equal(error.code, "STORAGE_ERROR");
   assert.equal(error.name, "StorageError");
   assert.equal(error.cause, cause);
+  assert.equal(error.details, undefined);
+  assert.equal(error.reason, undefined);
+  assert.equal(error.path, undefined);
+  assert.equal(error.operation, undefined);
+});
+
+test("StorageError exposes structured reason, path and operation details", () => {
+  const cause = new Error("EACCES");
+  const error = new StorageError("Failed to write notes file", {
+    cause,
+    reason: "WRITE_FAILED",
+    path: "data/notes.json",
+    operation: "write",
+  });
+
+  assert.equal(error.reason, "WRITE_FAILED");
+  assert.equal(error.path, "data/notes.json");
+  assert.equal(error.operation, "write");
+  assert.deepEqual(error.details, {
+    reason: "WRITE_FAILED",
+    path: "data/notes.json",
+    operation: "write",
+  });
+  assert.equal(serializeError(error).details !== undefined, true);
+
+  const explicit = new StorageError("custom", {
+    reason: "READ_FAILED",
+    details: { extra: true },
+  });
+  assert.deepEqual(explicit.details, { extra: true });
+  assert.deepEqual(createStorageErrorDetails({}), undefined);
+  assert.deepEqual(createStorageErrorDetails({ reason: "EMPTY_FILE" }), {
+    reason: "EMPTY_FILE",
+  });
+});
+
+test("storage error guards and wrapping helpers behave predictably", () => {
+  const storage = new StorageError("broken", { reason: "CORRUPT_DATA" });
+  assert.equal(isStorageError(storage), true);
+  assert.equal(isStorageError(new Error("plain")), false);
+  assert.equal(isStorageError(null), false);
+
+  assert.equal(isFileNotFoundError(Object.assign(new Error("missing"), { code: "ENOENT" })), true);
+  assert.equal(isFileNotFoundError(Object.assign(new Error("denied"), { code: "EACCES" })), false);
+  assert.equal(isFileNotFoundError("ENOENT"), false);
+
+  const wrapped = wrapStorageError(new Error("disk"), "Failed to write", {
+    reason: "WRITE_FAILED",
+    operation: "write",
+  });
+  assert.ok(wrapped instanceof StorageError);
+  assert.equal(wrapped.cause instanceof Error, true);
+  assert.equal(wrapped.reason, "WRITE_FAILED");
+  assert.equal(wrapped.operation, "write");
+
+  assert.equal(wrapStorageError(storage, "ignored"), storage);
 });
 
 test("isAppError distinguishes application errors from other values", () => {

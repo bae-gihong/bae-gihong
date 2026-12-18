@@ -10,7 +10,9 @@
 - **结构化错误**：`ValidationError`、`NotFoundError`、`ConflictError`、`ServiceError`、`StorageError`（带 `reason` / `path` / `operation` 细分字段）
 - **存储抽象**：`NoteRepository` 接口（含批量 `replaceAll`），`InMemoryNoteRepository`、`FileNoteRepository` 与工厂 `createNoteRepository`
 - **应用服务**：`NoteService` 编排创建、查询、更新、删除、列表用例，统一校验传播与错误映射，处理重复记录、目标不存在、空集合、时钟倒退与仓库契约违约等边界
-- **命令行入口**：`create`、`list`、`get`、`update`、`delete` 子命令，统一 JSON 输出
+- **命令行入口**：`create`、`list`、`get`、`update`、`delete` 子命令，统一 JSON 输出，支持 `--flag=value` 与 `--` 终止符，严格拒绝未知、重复、缺少值或不属于当前命令的选项
+- **配置读取**：CLI 参数 > 环境变量 > 内置默认值，读取并校验数据文件路径与列表查询默认值，非法配置统一抛出 `ConfigError`
+- **入口错误输出**：`CliUsageError`、`ConfigError` 与领域 / 存储错误统一分类为可读 `stderr` 文本，映射稳定状态码与一致的退出码（成功 `0`、失败 `1`）
 - **测试**：Node.js 内置 `node:test`，零测试依赖
 
 ## 环境要求
@@ -22,6 +24,8 @@
 
 ```text
 src/
+  config/        # 配置默认值、环境变量读取与非法配置校验
+    index.ts     # AppConfig、defaultConfig、resolveCliConfig、ConfigError 与环境变量名常量
   core/          # 领域模型与纯函数逻辑
     types.ts     # Note、查询、分页、Clock、IdGenerator 等类型
     note_model.ts # 字段上限与格式常量、NoteTimestamps 值对象、规范化、实体创建与打补丁

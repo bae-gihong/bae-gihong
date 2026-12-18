@@ -6,6 +6,9 @@
 
 ### Added
 
+- 服务层请求校验模块 `src/validation/service_validation.ts`：新增 `validateCreateNoteRequest`、`validateGetNoteRequest`、`validateDeleteNoteRequest`、`validateUpdateNoteRequest`（合并 ID 与补丁问题）、`validateListNotesRequest`、`validateGeneratedNoteId`、`validateClockTimestamp` 与 `UpdateNoteRequest` 类型。
+- 应用错误模块 `src/errors/application_errors.ts`：集中定义 `ValidationError`、`NotFoundError`、`ConflictError`、`ServiceError`、`serializeError`，新增错误守卫 `isValidationError`、`isNotFoundError`、`isConflictError`、`isServiceError` 与错误归一化函数 `mapServiceError`、`ServiceErrorContext`、`ServiceErrorOptions`、`ApplicationErrorOptions`；`AppErrorCode` 新增 `SERVICE_ERROR`。
+- 测试：新增 `tests/service-validation.test.ts`，扩充 `tests/service.test.ts` 与 `tests/errors.test.ts`，覆盖多字段合并校验、非法时钟与 ID 生成器输出、仓库契约违约映射、`DUPLICATE_ID` 写入冲突映射、空集合与越界分页、删除后重建、错误守卫与 `mapServiceError`（共 103 个用例）。
 - 核心模型 `src/core/note_model.ts`：集中定义标题、正文、标签、ID 与查询上限常量，新增 `NoteTimestamps` 值对象（`createNoteTimestamps`、`updateNoteTimestamps`）、`isIsoTimestamp`、`timestampToMillis`、`NOTE_ID_PATTERN` 与 `ISO_TIMESTAMP_PATTERN`。
 - 结构化校验错误 `src/errors/validation_errors.ts`：`ValidationIssue` 增加可选 `code`（`ValidationIssueCode`），新增 `ValidationErrorDetails`、`createValidationIssue`、`copyValidationIssue`、`copyValidationIssues` 与 `formatValidationIssues`。
 - 校验器 `src/validation/note_validator.ts`：新增字段级校验器 `validateNoteTitle`、`validateNoteContent`、`validateNoteTag`、`validateNoteTags`、`validateTimestamp`、`validateNoteTimestamps`，以及完整记录校验器 `validateNoteRecord`。
@@ -18,6 +21,11 @@
 
 ### Changed
 
+- `NoteService` 用例编排重构：`createNote`、`getNote`、`updateNote`、`deleteNote`、`listNotes` 统一通过服务层校验器校验输入，并在读取时钟 / ID 生成器 / 仓储时统一映射错误；写入路径的 `StorageError`（`reason: "DUPLICATE_ID"`）转为带 `cause` 的 `ConflictError`，读取 / 解析阶段的存储错误保持原样传播，协作者非应用层异常与仓储契约违约包装为带 `operation` / `cause` 的 `ServiceError`。
+- `updateNote` 在应用补丁后校验时间戳顺序，时钟回退产生 `updatedAt < createdAt` 时抛出 `ValidationError` 且不写入仓储；`deleteNote` 对非布尔返回值报 `ServiceError`；`listNotes` 校验仓储返回的数组与记录结构。
+- `ValidationError`、`NotFoundError`、`ConflictError` 构造函数支持可选 `cause`，保持原有参数签名兼容。
+- `src/errors/index.ts` 改为重导出 `application_errors.ts` 的公共类型与函数，原有导入路径与导出名称保持兼容；`src/validation/index.ts` 与 `src/index.ts` 导出新增的服务层校验器、错误类型、守卫与 `mapServiceError`。
+- 更新 README 的目录结构、服务层用例与边界处理说明、服务层校验器说明与错误处理表。
 - `FileNoteRepository` 写入流程改为「唯一临时文件 + `writeFile` + `fsync` + 原子重命名」，失败时关闭句柄并清理临时文件；读取失败、空文件、解析失败、格式不支持、数据损坏、重复 `id` 分别以对应 `reason` 包装为 `StorageError`，保留原始 `cause`。
 - `FileNoteRepository` 新增 `replaceAll` 原子批量替换并在持久化失败时恢复整个缓存快照；`save` 在写入前校验记录结构，非法记录以 `INVALID_INPUT` 拒绝且不触碰磁盘。
 - `InMemoryNoteRepository` 新增 `replaceAll` 与 `save` 输入校验，行为与文件实现保持一致。

@@ -5,9 +5,9 @@
 ## 功能概览
 
 - **领域模型**：标题、正文、标签规范化，`NoteTimestamps` 值对象，以及纯函数式创建、更新、过滤、排序、分页
-- **边界校验**：字段级校验（标题、正文、标签、ID、时间戳）与组合校验，拒绝未知字段，限制长度、标签数量、分页范围及 ID / 时间戳格式
+- **边界校验**：字段级校验（标题、正文、标签、ID、时间戳）、组合校验与服务层请求校验，拒绝未知字段，限制长度、标签数量、分页范围及 ID / 时间戳格式
 - **结构化校验错误**：`ValidationIssue` 携带机器可读 `code`（如 `REQUIRED`、`EMPTY`、`TOO_LONG`、`INVALID_FORMAT`、`OUT_OF_RANGE`、`UNKNOWN_FIELD`）
-- **结构化错误**：`ValidationError`、`NotFoundError`、`ConflictError`、`StorageError`（带 `reason` / `path` / `operation` 细分字段）
+- **结构化错误**：`ValidationError`、`NotFoundError`、`ConflictError`、`ServiceError`、`StorageError`（带 `reason` / `path` / `operation` 细分字段）
 - **存储抽象**：`NoteRepository` 接口（含批量 `replaceAll`），`InMemoryNoteRepository`、`FileNoteRepository` 与工厂 `createNoteRepository`
 - **应用服务**：`NoteService` 统一编排校验、可注入时钟、ID 生成与仓储
 - **命令行入口**：`create`、`list`、`get`、`update`、`delete` 子命令，统一 JSON 输出

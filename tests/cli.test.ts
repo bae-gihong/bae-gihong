@@ -15,8 +15,11 @@ interface CliResult {
   stderr: string;
 }
 
-function runCli(args: string[]): CliResult {
-  const result = spawnSync(process.execPath, [CLI_PATH, ...args], { encoding: "utf8" });
+function runCli(args: string[], env: Record<string, string> = {}): CliResult {
+  const result = spawnSync(process.execPath, [CLI_PATH, ...args], {
+    encoding: "utf8",
+    env: { ...process.env, ...env },
+  });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
@@ -127,5 +130,142 @@ test("CLI reports validation, not-found, storage and usage errors", async () => 
     const corrupted = runCli(["--file", file, "list"]);
     assert.equal(corrupted.status, 1);
     assert.match(corrupted.stderr, /STORAGE_ERROR/);
+  });
+});
+
+test("CLI honors env config and lets --file override it", async () => {
+  await withTempDir("cli-env", async (dir) => {
+    const envFile = join(dir, "env-notes.json");
+    const cliFile = join(dir, "cli-notes.json");
+    const env = { [ENV_VARS.file]: envFile };
+
+    const createdFromEnv = runCli(["create", "Env note"], env);
+    assert.equal(createdFromEnv.status, 0, createdFromEnv.stderr);
+
+    const listed = runCli(["list"], env);
+    assert.equal(listed.status, 0, listed.stderr);
+    assert.equal((JSON.parse(listed.stdout) as { total: number }).total, 1);
+
+    const override = runCli(["--file", cliFile, "list"], env);
+    assert.equal(override.status, 0, override.stderr);
+    assert.equal((JSON.parse(override.stdout) as { total: number }).total, 0);
+
+    const inlineValue = runCli([
+      `--file=${cliFile}`,
+      "create",
+      "Inline title",
+      "--content=inline body",
+      "--tag=docs",
+    ]);
+    assert.equal(inlineValue.status, 0, inlineValue.stderr);
+    const note = JSON.parse(inlineValue.stdout) as { title: string; content: string; tags: string[] };
+    assert.equal(note.title, "Inline title");
+    assert.equal(note.content, "inline body");
+    assert.deepEqual(note.tags, ["docs"]);
+  });
+});
+
+test("CLI applies env defaults for list query and limits output", async () => {
+  await withTempDir("cli-env-query", async (dir) => {
+    const file = join(dir, "notes.json");
+    const env = { [ENV_VARS.file]: file };
+
+    for (const title of ["Charlie", "Alpha", "Bravo"]) {
+      const created = runCli(["create", title], env);
+      assert.equal(created.status, 0, created.stderr);
+    }
+
+    const listed = runCli(["list"], {
+      ...env,
+      [ENV_VARS.limit]: "2",
+      [ENV_VARS.offset]: "1",
+      [ENV_VARS.sort]: "title",
+      [ENV_VARS.order]: "asc",
+    });
+    assert.equal(listed.status, 0, listed.stderr);
+    const page = JSON.parse(listed.stdout) as {
+      items: Array<{ title: string }>;
+      total: number;
+      limit: number;
+      offset: number;
+    };
+    assert.equal(page.total, 3);
+    assert.equal(page.limit, 2);
+    assert.equal(page.offset, 1);
+    assert.deepEqual(
+      page.items.map((item) => item.title),
+      ["Bravo", "Charlie"],
+    );
+
+    const cliOverride = runCli(["--file", file, "list", "--limit", "1", "--sort", "title"], {
+      ...env,
+      [ENV_VARS.limit]: "2",
+    });
+    assert.equal(cliOverride.status, 0, cliOverride.stderr);
+    assert.equal((JSON.parse(cliOverride.stdout) as { limit: number }).limit, 1);
+  });
+});
+
+test("CLI rejects invalid env configuration with CONFIG_ERROR", async () => {
+  await withTempDir("cli-bad-env", async (dir) => {
+    const file = join(dir, "notes.json");
+    const baseEnv = { [ENV_VARS.file]: file };
+
+    const badLimit = runCli(["list"], { ...baseEnv, [ENV_VARS.limit]: "abc" });
+    assert.equal(badLimit.status, 1);
+    assert.match(badLimit.stderr, /\[CONFIG_ERROR\] BAE_GIHONG_NOTES_LIMIT must be an integer/);
+    assert.equal(badLimit.stdout, "");
+
+    const outOfRange = runCli(["list"], { ...baseEnv, [ENV_VARS.limit]: "0" });
+    assert.equal(outOfRange.status, 1);
+    assert.match(outOfRange.stderr, /\[CONFIG_ERROR\].*between 1 and \d+/);
+
+    const badSort = runCli(["list"], { ...baseEnv, [ENV_VARS.sort]: "content" });
+    assert.equal(badSort.status, 1);
+    assert.match(badSort.stderr, /\[CONFIG_ERROR\].*createdAt, updatedAt, title/);
+
+    const badOrder = runCli(["get", "note_x"], { ...baseEnv, [ENV_VARS.order]: "up" });
+    assert.equal(badOrder.status, 1);
+    assert.match(badOrder.stderr, /\[CONFIG_ERROR\].*asc, desc/);
+
+    const badFile = runCli(["list"], { [ENV_VARS.file]: "   " });
+    assert.equal(badFile.status, 1);
+    assert.match(badFile.stderr, /\[CONFIG_ERROR\] BAE_GIHONG_NOTES_FILE must be a non-empty path/);
+  });
+});
+
+test("CLI rejects malformed flags, misplaced options and invalid arguments", async () => {
+  await withTempDir("cli-usage", async (dir) => {
+    const file = join(dir, "notes.json");
+    const base = ["--file", file];
+
+    const duplicate = runCli([...base, "list", "--limit", "1", "--limit", "2"]);
+    assert.equal(duplicate.status, 1);
+    assert.match(duplicate.stderr, /duplicate option: --limit/);
+    assert.match(duplicate.stderr, /Run with --help/);
+
+    const fractional = runCli([...base, "list", "--limit", "1.5"]);
+    assert.equal(fractional.status, 1);
+    assert.match(fractional.stderr, /--limit must be an integer/);
+
+    const badSort = runCli([...base, "list", "--sort", "content"]);
+    assert.equal(badSort.status, 1);
+    assert.match(badSort.stderr, /--sort must be one of: createdAt, updatedAt, title/);
+
+    const misplaced = runCli([...base, "get", "note_x", "--title", "nope"]);
+    assert.equal(misplaced.status, 1);
+    assert.match(misplaced.stderr, /option --title is not valid for get/);
+
+    const multipleListTags = runCli([...base, "list", "--tag", "a", "--tag", "b"]);
+    assert.equal(multipleListTags.status, 1);
+    assert.match(multipleListTags.stderr, /list accepts at most one --tag/);
+
+    const extraArg = runCli([...base, "get", "a", "b"]);
+    assert.equal(extraArg.status, 1);
+    assert.match(extraArg.stderr, /unexpected argument for get: b/);
+
+    const escapedTitle = runCli([...base, "create", "--", "--dash-title"]);
+    assert.equal(escapedTitle.status, 0, escapedTitle.stderr);
+    assert.equal((JSON.parse(escapedTitle.stdout) as { title: string }).title, "--dash-title");
   });
 });

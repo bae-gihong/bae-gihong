@@ -159,4 +159,52 @@ export class NoteService {
     }
     return queryNotes(notes, validatedQuery);
   }
+
+  #generateId(): string {
+    let raw: unknown;
+    try {
+      raw = this.#idGenerator.next();
+    } catch (error) {
+      throw mapServiceError(error, { operation: "idGenerator.next" });
+    }
+    return validateGeneratedNoteId(raw);
+  }
+
+  #readClock(): string {
+    let raw: unknown;
+    try {
+      raw = this.#clock.now();
+    } catch (error) {
+      throw mapServiceError(error, { operation: "clock.now" });
+    }
+    return validateClockTimestamp(raw);
+  }
+
+  async #findNote(operation: string, id: string): Promise<Note | undefined> {
+    const value: unknown = await this.#callRepository(operation, id, () =>
+      this.#repository.findById(id),
+    );
+    if (value === undefined) {
+      return undefined;
+    }
+    if (!isNoteLike(value)) {
+      throw new ServiceError("Repository.findById() returned an invalid note record", {
+        operation,
+      });
+    }
+    return value;
+  }
+
+  async #callRepository<T>(
+    operation: string,
+    id: string | undefined,
+    action: () => Promise<T>,
+    options: RepositoryCallOptions = {},
+  ): Promise<T> {
+    try {
+      return await action();
+    } catch (error) {
+      throw mapServiceError(error, { operation, id, ...options });
+    }
+  }
 }

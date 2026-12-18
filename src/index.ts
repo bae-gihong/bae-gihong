@@ -116,3 +116,44 @@ export type {
 
 export { NoteService, createRandomIdGenerator, systemClock } from "./service/note-service.ts";
 export type { NoteServiceOptions } from "./service/note-service.ts";
+
+export {
+  ConfigError,
+  ENV_VARS,
+  MAX_NOTES_FILE_PATH_LENGTH,
+  defaultConfig,
+  isConfigError,
+  resolveCliConfig,
+} from "./config/index.ts";
+export type {
+  AppConfig,
+  CliConfigOverrides,
+  CliQueryConfig,
+  ConfigErrorOptions,
+  ResolveCliConfigOptions,
+} from "./config/index.ts";
+
+export {
+  CLI_EXIT_CODES,
+  CliUsageError,
+  ERROR_STATUS_CODES,
+  classifyError,
+  formatCliError,
+  isCliUsageError,
+  writeCliError,
+} from "./interfaces/error_handler.ts";
+export type {
+  CliErrorCategory,
+  CliErrorWriter,
+  CliExitCode,
+  FormattedCliError,
+} from "./interfaces/error_handler.ts";
+export { HELP_TEXT, parseCliArgs } from "./interfaces/cli/index.ts";
+export type {
+  CliCommand,
+  CliIo,
+  CliTextWriter,
+  ParsedCliArgs,
+  RunCliOptions,
+} from "./interfaces/cli/index.ts";
+export { runCli } from "./interfaces/cli/index.ts";

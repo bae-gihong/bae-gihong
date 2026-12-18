@@ -6,6 +6,10 @@
 
 ### Added
 
+- 配置模块 `src/config/index.ts`：新增 `AppConfig`、`CliQueryConfig`、`CliConfigOverrides`、`ResolveCliConfigOptions`、`defaultConfig`、`resolveCliConfig`、`ENV_VARS`、`DEFAULT_NOTES_FILE`、`MAX_NOTES_FILE_PATH_LENGTH` 与 `ConfigError` / `isConfigError`；按「CLI 参数 > 环境变量 > 默认值」解析数据文件与 `list` 默认查询（`BAE_GIHONG_NOTES_FILE` / `LIMIT` / `OFFSET` / `SORT` / `ORDER`），并校验空路径、空字节、长度、整数、取值范围与枚举值。
+- 入口错误处理 `src/interfaces/error_handler.ts`：新增 `CliUsageError`、`CLI_EXIT_CODES`、`ERROR_STATUS_CODES`、`classifyError`、`formatCliError`、`writeCliError` 及类型 `CliErrorCategory`、`CliExitCode`、`FormattedCliError`，统一输出用法提示、配置错误前缀、校验问题列表与 `[CODE] message` 格式，并映射状态码（400 / 404 / 409 / 500）。
+- CLI 入口层 `src/interfaces/cli/`：`args.ts` 提供严格参数解析（`--flag=value`、`--` 终止符、未知 / 重复 / 缺值选项拒绝、按命令校验可用选项、`list` 最多一个 `--tag`、数字整数校验、`sort` / `order` 枚举校验与帮助文本），`run.ts` 提供可注入 IO / 环境变量 / 服务工厂的 `runCli`，`index.ts` 聚合导出；`src/cli.ts` 精简为委托 `runCli` 的薄入口。
+- 测试：新增 `tests/config.test.ts`、`tests/error-handler.test.ts`、`tests/cli-entry.test.ts`，扩充 `tests/cli.test.ts`，覆盖配置优先级与全部非法配置分支、错误分类 / 状态码 / 输出格式、参数解析边界与 CLI 环境变量 / 用法错误行为（共 130 个用例）。
 - 服务层请求校验模块 `src/validation/service_validation.ts`：新增 `validateCreateNoteRequest`、`validateGetNoteRequest`、`validateDeleteNoteRequest`、`validateUpdateNoteRequest`（合并 ID 与补丁问题）、`validateListNotesRequest`、`validateGeneratedNoteId`、`validateClockTimestamp` 与 `UpdateNoteRequest` 类型。
 - 应用错误模块 `src/errors/application_errors.ts`：集中定义 `ValidationError`、`NotFoundError`、`ConflictError`、`ServiceError`、`serializeError`，新增错误守卫 `isValidationError`、`isNotFoundError`、`isConflictError`、`isServiceError` 与错误归一化函数 `mapServiceError`、`ServiceErrorContext`、`ServiceErrorOptions`、`ApplicationErrorOptions`；`AppErrorCode` 新增 `SERVICE_ERROR`。
 - 测试：新增 `tests/service-validation.test.ts`，扩充 `tests/service.test.ts` 与 `tests/errors.test.ts`，覆盖多字段合并校验、非法时钟与 ID 生成器输出、仓库契约违约映射、`DUPLICATE_ID` 写入冲突映射、空集合与越界分页、删除后重建、错误守卫与 `mapServiceError`（共 103 个用例）。
@@ -21,6 +25,10 @@
 
 ### Changed
 
+- `AppErrorCode` 新增 `CONFIG_ERROR`；`src/index.ts` 导出配置模块（`ConfigError`、`resolveCliConfig`、`ENV_VARS` 等）、入口错误处理（`classifyError`、`formatCliError`、`writeCliError`、状态码与退出码常量）与 CLI 解析 / `runCli` 公共 API。
+- `src/cli.ts` 不再内联参数解析与错误打印，改为调用 `src/interfaces/cli/run.ts` 的 `runCli` 并以返回的退出码设置 `process.exitCode`；帮助文本补充全部环境变量与默认值说明。
+- `list` 在未显式传入查询选项时应用配置默认的 `limit` / `offset` / `sort` / `order`，CLI 标志优先于环境变量。
+- 更新 README 的目录结构、依赖方向、CLI 参数与配置说明、错误处理表；补充 `ConfigError`、`CliUsageError` 与状态码 / 退出码约定。
 - `NoteService` 用例编排重构：`createNote`、`getNote`、`updateNote`、`deleteNote`、`listNotes` 统一通过服务层校验器校验输入，并在读取时钟 / ID 生成器 / 仓储时统一映射错误；写入路径的 `StorageError`（`reason: "DUPLICATE_ID"`）转为带 `cause` 的 `ConflictError`，读取 / 解析阶段的存储错误保持原样传播，协作者非应用层异常与仓储契约违约包装为带 `operation` / `cause` 的 `ServiceError`。
 - `updateNote` 在应用补丁后校验时间戳顺序，时钟回退产生 `updatedAt < createdAt` 时抛出 `ValidationError` 且不写入仓储；`deleteNote` 对非布尔返回值报 `ServiceError`；`listNotes` 校验仓储返回的数组与记录结构。
 - `ValidationError`、`NotFoundError`、`ConflictError` 构造函数支持可选 `cause`，保持原有参数签名兼容。

@@ -4,6 +4,7 @@ import {
   AppError,
   ConflictError,
   NotFoundError,
+  ServiceError,
   StorageError,
   ValidationError,
   createStorageErrorDetails,

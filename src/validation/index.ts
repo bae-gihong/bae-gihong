@@ -20,3 +20,14 @@ export {
   validateNoteTimestamps,
   validateTimestamp,
 } from "./note_validator.ts";
+
+export {
+  validateClockTimestamp,
+  validateCreateNoteRequest,
+  validateDeleteNoteRequest,
+  validateGeneratedNoteId,
+  validateGetNoteRequest,
+  validateListNotesRequest,
+  validateUpdateNoteRequest,
+} from "./service_validation.ts";
+export type { UpdateNoteRequest } from "./service_validation.ts";

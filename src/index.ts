@@ -96,6 +96,7 @@ export {
   validateTimestamp,
   validateUpdateNoteRequest,
 } from "./validation/index.ts";
+export type { UpdateNoteRequest } from "./validation/index.ts";
 
 export {
   FileNoteRepository,
@@ -107,7 +108,11 @@ export {
   createTempFilePath,
   isNoteLike,
 } from "./storage/index.ts";
-export type { CreateNoteRepositoryOptions, NoteRepository, NoteCollectionCheckOptions } from "./storage/index.ts";
+export type {
+  CreateNoteRepositoryOptions,
+  NoteCollectionCheckOptions,
+  NoteRepository,
+} from "./storage/index.ts";
 
 export { NoteService, createRandomIdGenerator, systemClock } from "./service/note-service.ts";
 export type { NoteServiceOptions } from "./service/note-service.ts";

@@ -11,8 +11,13 @@ import {
   createValidationIssue,
   formatValidationIssues,
   isAppError,
+  isConflictError,
   isFileNotFoundError,
+  isNotFoundError,
+  isServiceError,
   isStorageError,
+  isValidationError,
+  mapServiceError,
   serializeError,
   wrapStorageError,
 } from "../src/errors/index.ts";
@@ -173,4 +178,102 @@ test("validation issue helpers create, format and copy structured issues", () =>
     "limit: limit must be between 1 and 200; title: title is required",
   );
   assert.equal(formatValidationIssues([]), "");
+});
+
+test("application error guards identify concrete subclasses", () => {
+  const validation = new ValidationError([]);
+  const notFound = new NotFoundError("Note", "note_1");
+  const conflict = new ConflictError("Note", "note_1");
+  const service = new ServiceError("boom");
+  const storage = new StorageError("boom");
+
+  assert.equal(isValidationError(validation), true);
+  assert.equal(isNotFoundError(notFound), true);
+  assert.equal(isConflictError(conflict), true);
+  assert.equal(isServiceError(service), true);
+
+  assert.equal(isValidationError(notFound), false);
+  assert.equal(isNotFoundError(conflict), false);
+  assert.equal(isConflictError(validation), false);
+  assert.equal(isServiceError(storage), false);
+  assert.equal(isServiceError(new Error("plain")), false);
+  assert.equal(isNotFoundError(null), false);
+});
+
+test("application errors preserve optional causes and ServiceError exposes operation", () => {
+  const cause = new Error("root cause");
+  const validation = new ValidationError([], "bad input", { cause });
+  assert.equal(validation.cause, cause);
+  assert.equal(validation.message, "bad input");
+
+  const notFound = new NotFoundError("Note", "missing", { cause });
+  assert.equal(notFound.cause, cause);
+
+  const conflict = new ConflictError("Note", "dup", "already there", { cause });
+  assert.equal(conflict.cause, cause);
+  assert.equal(conflict.message, "already there");
+
+  const service = new ServiceError("Service operation failed: repository.list", {
+    cause,
+    operation: "repository.list",
+  });
+  assert.equal(service.code, "SERVICE_ERROR");
+  assert.equal(service.name, "ServiceError");
+  assert.equal(service.operation, "repository.list");
+  assert.equal(service.cause, cause);
+  assert.deepEqual(service.details, { operation: "repository.list" });
+  assert.deepEqual(serializeError(service), {
+    name: "ServiceError",
+    code: "SERVICE_ERROR",
+    message: "Service operation failed: repository.list",
+    details: { operation: "repository.list" },
+  });
+
+  const bare = new ServiceError("bare");
+  assert.equal(bare.operation, undefined);
+  assert.equal(bare.details, undefined);
+});
+
+test("mapServiceError normalizes collaborator failures into application errors", () => {
+  const duplicate = new StorageError("duplicate id", {
+    reason: "DUPLICATE_ID",
+    operation: "write",
+  });
+  const mappedConflict = mapServiceError(duplicate, {
+    operation: "repository.save",
+    id: "note_1",
+    mapDuplicateIdToConflict: true,
+  });
+  assert.ok(mappedConflict instanceof ConflictError);
+  assert.equal(mappedConflict.key, "note_1");
+  assert.equal(mappedConflict.cause, duplicate);
+
+  assert.equal(
+    mapServiceError(duplicate, { operation: "repository.save", id: "note_1" }),
+    duplicate,
+  );
+  const corrupt = new StorageError("duplicate in file", {
+    reason: "DUPLICATE_ID",
+    operation: "parse",
+  });
+  assert.equal(
+    mapServiceError(corrupt, { operation: "repository.findById", id: "note_1" }),
+    corrupt,
+  );
+
+  const readFailure = new StorageError("read failed", {
+    reason: "READ_FAILED",
+    operation: "read",
+  });
+  assert.equal(mapServiceError(readFailure, { operation: "repository.list" }), readFailure);
+
+  const validation = new ValidationError([]);
+  assert.equal(mapServiceError(validation, { operation: "createNote" }), validation);
+
+  const raw = new Error("boom");
+  const wrapped = mapServiceError(raw, { operation: "repository.list" });
+  assert.ok(wrapped instanceof ServiceError);
+  assert.equal(wrapped.operation, "repository.list");
+  assert.equal(wrapped.cause, raw);
+  assert.deepEqual(wrapped.details, { operation: "repository.list" });
 });

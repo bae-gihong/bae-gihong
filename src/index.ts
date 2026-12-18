@@ -22,7 +22,10 @@ export {
 export type {
   AppErrorCode,
   AppErrorOptions,
+  ApplicationErrorOptions,
   SerializedError,
+  ServiceErrorContext,
+  ServiceErrorOptions,
   StorageErrorDetails,
   StorageErrorOptions,
   StorageErrorReason,
@@ -74,6 +77,12 @@ export type {
 
 export {
   MAX_QUERY_TEXT_LENGTH,
+  validateClockTimestamp,
+  validateCreateNoteRequest,
+  validateDeleteNoteRequest,
+  validateGeneratedNoteId,
+  validateGetNoteRequest,
+  validateListNotesRequest,
   validateNoteContent,
   validateNoteDraft,
   validateNoteId,
@@ -85,6 +94,7 @@ export {
   validateNoteTitle,
   validateNoteTimestamps,
   validateTimestamp,
+  validateUpdateNoteRequest,
 } from "./validation/index.ts";
 
 export {

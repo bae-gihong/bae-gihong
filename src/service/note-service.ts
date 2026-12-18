@@ -113,24 +113,50 @@ export class NoteService {
     const request = validateUpdateNoteRequest(id, patch);
     const existing = await this.#findNote("repository.findById", request.id);
     if (existing === undefined) {
-      throw new NotFoundError("Note", normalizedId);
+      throw new NotFoundError("Note", request.id);
     }
-    const updated = applyNotePatch(existing, validatedPatch, this.#clock.now());
-    await this.#repository.save(updated);
+    const now = this.#readClock();
+    const updated = applyNotePatch(existing, request.patch, now);
+    validateNoteTimestamps({ createdAt: updated.createdAt, updatedAt: updated.updatedAt });
+    await this.#callRepository(
+      "repository.save",
+      request.id,
+      () => this.#repository.save(updated),
+      { mapDuplicateIdToConflict: true },
+    );
     return cloneNote(updated);
   }
 
   async deleteNote(id: unknown): Promise<void> {
-    const normalizedId = validateNoteId(id);
-    const deleted = await this.#repository.deleteById(normalizedId);
+    const normalizedId = validateDeleteNoteRequest(id);
+    const deleted = await this.#callRepository("repository.deleteById", normalizedId, () =>
+      this.#repository.deleteById(normalizedId),
+    );
+    if (typeof deleted !== "boolean") {
+      throw new ServiceError("Repository.deleteById() must return a boolean", {
+        operation: "repository.deleteById",
+      });
+    }
     if (!deleted) {
       throw new NotFoundError("Note", normalizedId);
     }
   }
 
   async listNotes(query: unknown = {}): Promise<NotePage> {
-    const validatedQuery = validateNoteQuery(query);
-    const notes = await this.#repository.list();
+    const validatedQuery = validateListNotesRequest(query);
+    const notes = await this.#callRepository("repository.list", undefined, () =>
+      this.#repository.list(),
+    );
+    if (!Array.isArray(notes)) {
+      throw new ServiceError("Repository.list() must return an array", {
+        operation: "repository.list",
+      });
+    }
+    if (!notes.every(isNoteLike)) {
+      throw new ServiceError("Repository.list() returned an invalid note record", {
+        operation: "repository.list",
+      });
+    }
     return queryNotes(notes, validatedQuery);
   }
 }

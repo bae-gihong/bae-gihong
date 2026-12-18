@@ -124,6 +124,24 @@ const service = new NoteService({
 });
 ```
 
+## 服务层用例与边界处理
+
+`NoteService` 将每个用例编排为「校验输入 -> 读取协作者（时钟 / ID 生成器 / 仓储）-> 领域逻辑 -> 持久化 -> 返回防御性拷贝」，并在边界统一处理异常情况：
+
+| 用例方法 | 编排流程 | 边界行为 |
+| --- | --- | --- |
+| `createNote(input)` | 校验草稿 -> 生成并校验 ID -> 查询是否重复 -> 读取并校验时钟 -> 创建 -> 保存 | 非法草稿 / ID / 时钟 -> `ValidationError`；ID 已存在，或写入时仓储报告 `DUPLICATE_ID` -> `ConflictError`；ID 生成器抛错 -> `ServiceError` |
+| `getNote(id)` | 校验 ID -> 查询 -> 返回拷贝 | 非法 ID -> `ValidationError`；目标不存在 -> `NotFoundError` |
+| `updateNote(id, patch)` | 合并校验 ID 与补丁 -> 读取存在性 -> 应用补丁 -> 校验时间顺序 -> 保存 | 任一输入非法 -> 一次性合并问题的 `ValidationError`；目标不存在 -> `NotFoundError`；时钟倒退导致 `updatedAt < createdAt` -> `ValidationError`，原记录不变 |
+| `deleteNote(id)` | 校验 ID -> 删除 | 目标不存在或重复删除 -> `NotFoundError`；非法 ID -> `ValidationError` |
+| `listNotes(query)` | 校验查询 -> 读取集合 -> 过滤 / 排序 / 分页 | 空集合或 `offset` 超出总数时返回空 `items` 并保留 `total`；非法查询 -> `ValidationError` |
+
+协作者错误通过 `mapServiceError` 统一归一化：
+
+- 已有 `AppError`（含 `ValidationError`、`NotFoundError`、`ConflictError`、`StorageError`）原样向上传播
+- 仅写入路径（`createNote` / `updateNote` 的保存阶段）中 `StorageError.reason === "DUPLICATE_ID"` 映射为 `ConflictError` 并保留原始 `cause`；读取 / 解析阶段的同名 `DUPLICATE_ID` 仍按 `StorageError` 返回
+- 仓储违反契约（`list` 返回非数组或非法记录、`findById` 返回非法记录、`deleteById` 返回非布尔值）或抛出非应用层异常时，包装为带 `operation` 与 `cause` 的 `ServiceError`
+
 ## 数据与存储
 
 JSON 文件格式（`NOTES_FILE_VERSION = 1`）：
@@ -191,6 +209,8 @@ JSON 文件格式（`NOTES_FILE_VERSION = 1`）：
 
 草稿、补丁与查询对象均拒绝未知字段，便于尽早发现拼写错误。
 
+服务层请求校验器（`validateCreateNoteRequest`、`validateUpdateNoteRequest`、`validateGetNoteRequest`、`validateDeleteNoteRequest`、`validateListNotesRequest`、`validateGeneratedNoteId`、`validateClockTimestamp`）在上述规则之上补充用例语义：`validateUpdateNoteRequest` 一次性合并 ID 与补丁的全部问题；`validateGeneratedNoteId` 与 `validateClockTimestamp` 分别给出生成 ID 失败与时钟输出非法的专用消息，其中时钟问题字段固定为 `now`。
+
 ### 字段级校验器
 
 除组合校验器 `validateNoteDraft`、`validateNotePatch`、`validateNoteQuery`、`validateNoteRecord` 外，校验层还导出可单独复用的字段校验器：
@@ -227,11 +247,14 @@ try {
 | 错误类 | code | 场景 |
 | --- | --- | --- |
 | `ValidationError` | `VALIDATION_ERROR` | 输入不合法；`issues` 列出 `{ field, message, code? }`，可用 `createValidationIssue` / `formatValidationIssues` 构建与格式化 |
-| `NotFoundError` | `NOT_FOUND` | 笔记不存在 |
-| `ConflictError` | `CONFLICT` | 生成的 `id` 已存在 |
+| `NotFoundError` | `NOT_FOUND` | 笔记不存在或已被删除 |
+| `ConflictError` | `CONFLICT` | 生成的 `id` 已存在，或写入阶段仓储报告 `DUPLICATE_ID` |
+| `ServiceError` | `SERVICE_ERROR` | 服务编排中协作者抛出非应用层异常或违反仓储契约；`operation` 与 `details.operation` 标明失败步骤，`cause` 保留原始错误 |
 | `StorageError` | `STORAGE_ERROR` | 文件读取 / 解析 / 校验 / 写入失败；`reason`（如 `EMPTY_FILE`、`PARSE_FAILED`、`WRITE_FAILED`）标识具体原因，`path` 与 `operation` 定位上下文 |
 
-`ValidationError` 在构造时复制问题列表（包含 `code`），外部修改原始数组或问题对象不会影响已抛出的错误。
+`ValidationError` 在构造时复制问题列表（包含 `code`），外部修改原始数组或问题对象不会影响已抛出的错误。`ValidationError`、`NotFoundError`、`ConflictError`、`ServiceError` 均支持通过可选 `cause` 保留底层原因。
+
+可使用类型守卫 `isValidationError`、`isNotFoundError`、`isConflictError`、`isServiceError` 区分具体错误，或用 `mapServiceError(error, { operation, resource?, id?, mapDuplicateIdToConflict? })` 将协作者异常归一化为应用层错误。
 
 `StorageError` 同样保留原始 `cause`，可通过 `isStorageError(error)` 判断，或使用 `serializeError` 输出包含 `details`（`reason` / `path` / `operation`）的结构化结果。
 

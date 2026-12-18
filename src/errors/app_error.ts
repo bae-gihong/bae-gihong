@@ -4,7 +4,8 @@ export type AppErrorCode =
   | "NOT_FOUND"
   | "CONFLICT"
   | "SERVICE_ERROR"
-  | "STORAGE_ERROR";
+  | "STORAGE_ERROR"
+  | "CONFIG_ERROR";
 
 export interface AppErrorOptions {
   code: AppErrorCode;

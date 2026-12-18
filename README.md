@@ -9,7 +9,7 @@
 - **结构化校验错误**：`ValidationIssue` 携带机器可读 `code`（如 `REQUIRED`、`EMPTY`、`TOO_LONG`、`INVALID_FORMAT`、`OUT_OF_RANGE`、`UNKNOWN_FIELD`）
 - **结构化错误**：`ValidationError`、`NotFoundError`、`ConflictError`、`ServiceError`、`StorageError`（带 `reason` / `path` / `operation` 细分字段）
 - **存储抽象**：`NoteRepository` 接口（含批量 `replaceAll`），`InMemoryNoteRepository`、`FileNoteRepository` 与工厂 `createNoteRepository`
-- **应用服务**：`NoteService` 统一编排校验、可注入时钟、ID 生成与仓储
+- **应用服务**：`NoteService` 编排创建、查询、更新、删除、列表用例，统一校验传播与错误映射，处理重复记录、目标不存在、空集合、时钟倒退与仓库契约违约等边界
 - **命令行入口**：`create`、`list`、`get`、`update`、`delete` 子命令，统一 JSON 输出
 - **测试**：Node.js 内置 `node:test`，零测试依赖
 
@@ -28,10 +28,12 @@ src/
     note.ts      # 过滤、排序、分页（并重导出 note_model 的实体与规范化函数）
   errors/        # 统一错误类型、错误判断与序列化
     app_error.ts # AppError 基类、错误码与 isAppError
+    application_errors.ts # ValidationError、NotFoundError、ConflictError、ServiceError、错误守卫与 mapServiceError
     storage_errors.ts # StorageError、失败原因枚举、ENOENT 判断与错误包装
     validation_errors.ts # 结构化校验问题类型与工具（ValidationIssue、code、格式化）
   validation/    # 外部输入校验与规范化
     note_validator.ts # 字段级与组合校验器（草稿、补丁、查询、ID、时间戳、完整记录）
+    service_validation.ts # 服务层用例请求校验（更新请求合并问题、生成 ID 与时钟校验）
     index.ts     # 校验层公共出口
   storage/       # NoteRepository 接口、内存实现与文件实现
     repository.ts # NoteRepository 接口、记录结构守卫与批量校验
@@ -39,6 +41,7 @@ src/
     file.ts      # FileNoteRepository（懒加载、原子写入、回滚）
     index.ts     # 仓储工厂 createNoteRepository 与存储层出口
   service/       # NoteService：校验 -> 领域逻辑 -> 仓储
+    note-service.ts # 用例编排、边界条件处理与协作者错误映射
   index.ts       # 公共 API 入口
   cli.ts         # 命令行入口
 tests/

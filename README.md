@@ -22,12 +22,54 @@
 - **命令行入口**：`create`、`list`、`get`、`update`、`delete` 子命令，统一 JSON 输出，支持 `--flag=value` 与 `--` 终止符，严格拒绝未知、重复、缺少值或不属于当前命令的选项
 - **配置读取**：CLI 参数 > 环境变量 > 内置默认值，读取并校验数据文件路径与列表查询默认值，非法配置统一抛出 `ConfigError`
 - **入口错误输出**：`CliUsageError`、`ConfigError` 与领域 / 存储错误统一分类为可读 `stderr` 文本，映射稳定状态码与一致的退出码（成功 `0`、失败 `1`）
-- **测试**：Node.js 内置 `node:test`，零测试依赖
+- **测试**：Node.js 内置 `node:test`，零测试依赖，当前 130 个用例
 
-## 环境要求
+## 环境要求与安装
 
-- Node.js >= 22.18（原生运行 TypeScript，无需编译步骤）
-- 无第三方运行时依赖，无需 `npm install`
+- Node.js >= 22.18.0（原生运行 TypeScript，无需编译步骤）
+- 无第三方运行时依赖，**无需 `npm install`**，克隆后直接运行即可
+
+```bash
+# Node 版本需 >= 22.18.0
+node --version
+
+# 查看 CLI 帮助
+node src/cli.ts --help
+```
+
+可选类型检查（需本地安装 `typescript` 与 `@types/node`）：
+
+```bash
+npm install --no-save typescript @types/node
+npx tsc -p tsconfig.json
+```
+
+## 快速开始
+
+```bash
+# 通过 npm 脚本运行 CLI
+npm start -- --help
+
+# 运行全部测试
+npm test
+
+# 监听模式（开发时）
+npm run test:watch
+```
+
+CLI 示例（默认数据文件为 `data/notes.json`，可用 `--file` 覆盖）：
+
+```bash
+node src/cli.ts create "重构笔记模块" --content "拆分校验与存储层" --tag refactor --tag docs
+node src/cli.ts list --tag refactor --limit 10
+node src/cli.ts get <id>
+node src/cli.ts update <id> --title "重构笔记模块 v2" --content "补充边界校验"
+node src/cli.ts delete <id>
+```
+
+`create` / `get` / `update` 输出笔记对象 JSON，`list` 输出 `{ items, total, limit, offset }`，`delete` 输出 `{ "deleted": "<id>" }`。所有命令成功退出码为 `0`，任何失败退出码为 `1` 且错误信息输出到 `stderr`。
+
+更多命令、选项语法、环境变量示例与完整错误输出示例见 [docs/usage.md](./docs/usage.md)。
 
 ## 目录结构
 

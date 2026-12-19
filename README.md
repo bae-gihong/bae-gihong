@@ -90,7 +90,23 @@ node src/cli.ts update <id> --title "重构笔记模块 v2" --content "补充边
 node src/cli.ts delete <id>
 ```
 
-CLI 所有命令输出均为 JSON；出错时退出码为 `1`，错误信息输出到 `stderr`。
+CLI 所有命令输出均为 JSON；成功退出码为 `0`，任何失败（参数用法、配置、校验、未找到、冲突、服务 / 存储错误与未预期异常）退出码均为 `1`，错误信息输出到 `stderr`。入口层同时为每类错误维护状态码映射（用法 / 配置 / 校验 `400`、未找到 `404`、冲突 `409`、服务 / 存储 / 未预期 `500`），便于后续 HTTP 适配复用。
+
+### CLI 参数与配置
+
+- 选项支持 `--flag value` 与 `--flag=value`；`--` 之后的所有参数按位置参数处理（可用于以 `-` 开头的标题）
+- 未知选项、重复选项（`--tag` 可重复）、缺少值的选项、无效数字 / 枚举值、不属于当前命令的选项、`list` 传入多个 `--tag` 均以用法错误拒绝
+- 配置优先级：CLI 参数 > 环境变量 > 内置默认值；非法配置在启动时即抛出 `ConfigError`，错误信息中注明具体环境变量名
+
+| 环境变量 | 说明 | 默认值 |
+| --- | --- | --- |
+| `BAE_GIHONG_NOTES_FILE` | 数据文件路径（非空、≤ 1024 字符、不含空字节） | `data/notes.json` |
+| `BAE_GIHONG_NOTES_LIMIT` | `list` 默认分页大小（整数 1–200） | `50` |
+| `BAE_GIHONG_NOTES_OFFSET` | `list` 默认偏移量（非负整数） | `0` |
+| `BAE_GIHONG_NOTES_SORT` | `list` 默认排序字段（`createdAt` \| `updatedAt` \| `title`） | `createdAt` |
+| `BAE_GIHONG_NOTES_ORDER` | `list` 默认排序方向（`asc` \| `desc`） | `desc` |
+
+CLI 显式传入的 `--limit` / `--offset` / `--sort` / `--order` 会覆盖对应环境变量默认值；`--file` 覆盖 `BAE_GIHONG_NOTES_FILE`。
 
 ### CLI 命令
 
@@ -261,6 +277,9 @@ try {
 | `ConflictError` | `CONFLICT` | 生成的 `id` 已存在，或写入阶段仓储报告 `DUPLICATE_ID` |
 | `ServiceError` | `SERVICE_ERROR` | 服务编排中协作者抛出非应用层异常或违反仓储契约；`operation` 与 `details.operation` 标明失败步骤，`cause` 保留原始错误 |
 | `StorageError` | `STORAGE_ERROR` | 文件读取 / 解析 / 校验 / 写入失败；`reason`（如 `EMPTY_FILE`、`PARSE_FAILED`、`WRITE_FAILED`）标识具体原因，`path` 与 `operation` 定位上下文 |
+| `ConfigError` | `CONFIG_ERROR` | 环境变量或配置路径为空、格式错误、超出范围或包含非法字符；`option` 标明来源（如 `BAE_GIHONG_NOTES_LIMIT`） |
+
+入口层还定义不继承 `AppError` 的 `CliUsageError`（`code: "CLI_USAGE"`），用于参数解析与命令分发错误；`classifyError` / `formatCliError` 将上述所有错误与未预期异常统一转换为 `{ category, code, statusCode, exitCode, message, lines, stderr }`，`writeCliError` 输出到 `stderr` 并返回退出码。
 
 `ValidationError` 在构造时复制问题列表（包含 `code`），外部修改原始数组或问题对象不会影响已抛出的错误。`ValidationError`、`NotFoundError`、`ConflictError`、`ServiceError` 均支持通过可选 `cause` 保留底层原因。
 

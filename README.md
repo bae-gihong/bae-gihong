@@ -46,8 +46,14 @@ src/
     index.ts     # 仓储工厂 createNoteRepository 与存储层出口
   service/       # NoteService：校验 -> 领域逻辑 -> 仓储
     note-service.ts # 用例编排、边界条件处理与协作者错误映射
+  interfaces/    # 入口适配层
+    error_handler.ts # CliUsageError、错误分类、状态码 / 退出码映射与可读错误输出
+    cli/         # 命令行参数解析、帮助文本与命令执行
+      args.ts    # 严格参数解析（未知 / 重复 / 缺值 / 不适用选项拒绝）
+      run.ts     # runCli：加载配置、执行命令、统一渲染错误并返回退出码
+      index.ts   # 入口适配层公共出口
   index.ts       # 公共 API 入口
-  cli.ts         # 命令行入口
+  cli.ts         # 命令行入口（薄封装，委托给 interfaces/cli）
 tests/
   helpers.ts     # 测试辅助：临时目录、可注入时钟、顺序 ID、样例笔记
   *.test.ts      # 按模块划分的单元测试与 CLI 冒烟测试

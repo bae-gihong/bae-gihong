@@ -37,17 +37,19 @@
 - `updateNote` 在应用补丁后校验时间戳顺序，时钟回退产生 `updatedAt < createdAt` 时抛出 `ValidationError` 且不写入仓储；`deleteNote` 对非布尔返回值报 `ServiceError`；`listNotes` 校验仓储返回的数组与记录结构。
 - `ValidationError`、`NotFoundError`、`ConflictError` 构造函数支持可选 `cause`，保持原有参数签名兼容。
 - `src/errors/index.ts` 改为重导出 `application_errors.ts` 的公共类型与函数，原有导入路径与导出名称保持兼容；`src/validation/index.ts` 与 `src/index.ts` 导出新增的服务层校验器、错误类型、守卫与 `mapServiceError`。
-- 更新 README 的目录结构、服务层用例与边界处理说明、服务层校验器说明与错误处理表。
 - `FileNoteRepository` 写入流程改为「唯一临时文件 + `writeFile` + `fsync` + 原子重命名」，失败时关闭句柄并清理临时文件；读取失败、空文件、解析失败、格式不支持、数据损坏、重复 `id` 分别以对应 `reason` 包装为 `StorageError`，保留原始 `cause`。
 - `FileNoteRepository` 新增 `replaceAll` 原子批量替换并在持久化失败时恢复整个缓存快照；`save` 在写入前校验记录结构，非法记录以 `INVALID_INPUT` 拒绝且不触碰磁盘。
 - `InMemoryNoteRepository` 新增 `replaceAll` 与 `save` 输入校验，行为与文件实现保持一致。
 - `src/errors/index.ts` 改为聚合出口，`StorageError` 及相关类型迁移至 `storage_errors.ts`，原有导入路径与导出名称保持兼容；`src/index.ts` 新增存储工厂、错误辅助函数与类型导出。
-- 更新 README 的目录结构、存储行为约定、存储错误细分表与错误处理说明。
 - `validateNoteId` 新增字符集与格式校验；时间戳校验校验真实日历日期、闰年、时区偏移及 `updatedAt >= createdAt` 顺序。
 - `src/core/note.ts`、`src/validation/index.ts` 调整为聚合出口，实体构建与字段校验实现迁移至 `note_model.ts`、`note_validator.ts`，原有导出路径保持兼容。
 - 校验问题补充机器可读 `code`；`ValidationError` 复制问题时保留 `code` 且不再污染原始对象。
 - `src/index.ts` 导出新增的模型常量、时间戳工具、校验器与错误辅助函数。
-- 更新 README 的目录结构、校验规则、字段级校验器说明与结构化错误文档。
+
+### Fixed
+
+- 修正文档中缺失或易误解的说明：明确环境变量一旦设置为空字符串或纯空白会触发 `ConfigError`（不会被当作未设置），安装与运行无需 `npm install`，`--file` 可位于命令前后，`delete` 输出 `{ "deleted": "<id>" }`。
+- 在 README 与 `docs/usage.md` 中补充与实现一致的错误输出示例（用法、配置、校验、未找到）与状态码 / 退出码对照，并补全 `Fixed` 分类记录。
 
 ## [0.1.0] - 2026-12-16
 

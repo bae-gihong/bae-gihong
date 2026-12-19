@@ -56,7 +56,7 @@ src/
   cli.ts         # 命令行入口（薄封装，委托给 interfaces/cli）
 tests/
   helpers.ts     # 测试辅助：临时目录、可注入时钟、顺序 ID、样例笔记
-  *.test.ts      # 按模块划分的单元测试与 CLI 冒烟测试
+  *.test.ts      # 按模块划分的单元测试与 CLI 冒烟 / 入口测试
 package.json     # ESM 配置、原生 TypeScript 运行与测试脚本
 tsconfig.json    # noEmit 严格配置，用于编辑器/可选类型检查
 ```
@@ -64,7 +64,7 @@ tsconfig.json    # noEmit 严格配置，用于编辑器/可选类型检查
 依赖方向（内层不得反向依赖外层）：
 
 ```text
-errors / core  <-  validation / storage  <-  service  <-  index.ts / cli.ts
+errors / core  <-  config / validation / storage  <-  service  <-  interfaces/cli  <-  cli.ts / index.ts
 ```
 
 ## 快速开始

@@ -6,6 +6,8 @@
 
 ### Added
 
+- 文档 `docs/architecture.md`：补充分层与依赖方向图、模块职责表、CLI 启动 / 服务编排 / 存储写入三条核心流程、错误模型与状态码映射、校验模型、测试结构说明与扩展指南。
+- 文档 `docs/usage.md`：补充环境要求与安装（零依赖、无需 `npm install`）、CLI 命令与参数语法参考、环境变量配置与示例、成功 / 失败输出示例与退出码说明、库 API 用法（仓储工厂、校验器、错误处理、配置解析与 `runCli`）、数据文件格式、校验规则速查与测试命令。
 - 配置模块 `src/config/index.ts`：新增 `AppConfig`、`CliQueryConfig`、`CliConfigOverrides`、`ResolveCliConfigOptions`、`defaultConfig`、`resolveCliConfig`、`ENV_VARS`、`DEFAULT_NOTES_FILE`、`MAX_NOTES_FILE_PATH_LENGTH` 与 `ConfigError` / `isConfigError`；按「CLI 参数 > 环境变量 > 默认值」解析数据文件与 `list` 默认查询（`BAE_GIHONG_NOTES_FILE` / `LIMIT` / `OFFSET` / `SORT` / `ORDER`），并校验空路径、空字节、长度、整数、取值范围与枚举值。
 - 入口错误处理 `src/interfaces/error_handler.ts`：新增 `CliUsageError`、`CLI_EXIT_CODES`、`ERROR_STATUS_CODES`、`classifyError`、`formatCliError`、`writeCliError` 及类型 `CliErrorCategory`、`CliExitCode`、`FormattedCliError`，统一输出用法提示、配置错误前缀、校验问题列表与 `[CODE] message` 格式，并映射状态码（400 / 404 / 409 / 500）。
 - CLI 入口层 `src/interfaces/cli/`：`args.ts` 提供严格参数解析（`--flag=value`、`--` 终止符、未知 / 重复 / 缺值选项拒绝、按命令校验可用选项、`list` 最多一个 `--tag`、数字整数校验、`sort` / `order` 枚举校验与帮助文本），`run.ts` 提供可注入 IO / 环境变量 / 服务工厂的 `runCli`，`index.ts` 聚合导出；`src/cli.ts` 精简为委托 `runCli` 的薄入口。
@@ -25,10 +27,12 @@
 
 ### Changed
 
+- README 重组为项目门户：新增文档导航、环境要求与安装、快速开始（`npm start` 与 `node src/cli.ts`）、`docs/` 目录说明、架构边界摘要、CLI 配置与命令速查、错误行为与 `stderr` 输出示例、测试命令（130 个用例）与变更流程，并将详细示例下沉到 `docs/usage.md` 与 `docs/architecture.md`。
+- 合并 `CHANGELOG.md` 中多轮重复的“更新 README”条目为一条汇总记录，并按 Added / Changed / Fixed 分类补全本次文档改动。
 - `AppErrorCode` 新增 `CONFIG_ERROR`；`src/index.ts` 导出配置模块（`ConfigError`、`resolveCliConfig`、`ENV_VARS` 等）、入口错误处理（`classifyError`、`formatCliError`、`writeCliError`、状态码与退出码常量）与 CLI 解析 / `runCli` 公共 API。
 - `src/cli.ts` 不再内联参数解析与错误打印，改为调用 `src/interfaces/cli/run.ts` 的 `runCli` 并以返回的退出码设置 `process.exitCode`；帮助文本补充全部环境变量与默认值说明。
 - `list` 在未显式传入查询选项时应用配置默认的 `limit` / `offset` / `sort` / `order`，CLI 标志优先于环境变量。
-- 更新 README 的目录结构、依赖方向、CLI 参数与配置说明、错误处理表；补充 `ConfigError`、`CliUsageError` 与状态码 / 退出码约定。
+- 多轮同步更新 README：补充目录结构、依赖方向、CLI 参数与配置说明（`ConfigError`、`CliUsageError` 与状态码 / 退出码约定）、服务层用例与边界处理、服务层校验器、存储行为约定与存储错误细分表、校验规则与字段级校验器说明以及结构化错误与错误处理表。
 - `NoteService` 用例编排重构：`createNote`、`getNote`、`updateNote`、`deleteNote`、`listNotes` 统一通过服务层校验器校验输入，并在读取时钟 / ID 生成器 / 仓储时统一映射错误；写入路径的 `StorageError`（`reason: "DUPLICATE_ID"`）转为带 `cause` 的 `ConflictError`，读取 / 解析阶段的存储错误保持原样传播，协作者非应用层异常与仓储契约违约包装为带 `operation` / `cause` 的 `ServiceError`。
 - `updateNote` 在应用补丁后校验时间戳顺序，时钟回退产生 `updatedAt < createdAt` 时抛出 `ValidationError` 且不写入仓储；`deleteNote` 对非布尔返回值报 `ServiceError`；`listNotes` 校验仓储返回的数组与记录结构。
 - `ValidationError`、`NotFoundError`、`ConflictError` 构造函数支持可选 `cause`，保持原有参数签名兼容。

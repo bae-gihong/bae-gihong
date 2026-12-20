@@ -371,6 +371,9 @@ npm run test:watch
 # 运行单个测试文件
 node --test tests/service.test.ts
 
+# 运行回归与可重复性测试
+node --test tests/regression.test.ts
+
 # 可选类型检查（需本地安装 typescript 与 @types/node）
 npx tsc -p tsconfig.json
 ```

@@ -22,7 +22,7 @@
 - **命令行入口**：`create`、`list`、`get`、`update`、`delete` 子命令，统一 JSON 输出，支持 `--flag=value` 与 `--` 终止符，严格拒绝未知、重复、缺少值或不属于当前命令的选项
 - **配置读取**：CLI 参数 > 环境变量 > 内置默认值，读取并校验数据文件路径与列表查询默认值，非法配置统一抛出 `ConfigError`
 - **入口错误输出**：`CliUsageError`、`ConfigError` 与领域 / 存储错误统一分类为可读 `stderr` 文本，映射稳定状态码与一致的退出码（成功 `0`、失败 `1`）
-- **测试**：Node.js 内置 `node:test`，零测试依赖，当前 130 个用例
+- **测试**：Node.js 内置 `node:test`，零测试依赖，当前 137 个用例
 
 ## 环境要求与安装
 
@@ -82,7 +82,7 @@ src/
     index.ts     # AppConfig、defaultConfig、resolveCliConfig、ConfigError 与环境变量名常量
   core/          # 领域模型与纯函数逻辑
     types.ts     # Note、查询、分页、Clock、IdGenerator 等类型
-    note_model.ts # 字段上限与格式常量、NoteTimestamps 值对象、规范化、实体创建与打补丁
+    note_model.ts # 字段上限、格式与排序枚举常量、NoteTimestamps 值对象、规范化、实体创建与打补丁
     note.ts      # 过滤、排序、分页（并重导出 note_model 的实体与规范化函数）
   errors/        # 统一错误类型、错误判断与序列化
     app_error.ts # AppError 基类、错误码与 isAppError
@@ -110,7 +110,7 @@ src/
   cli.ts         # 命令行入口（薄封装，委托给 interfaces/cli）
 tests/
   helpers.ts     # 测试辅助：临时目录、可注入时钟、顺序 ID、样例笔记
-  *.test.ts      # 按模块划分的单元测试与 CLI 冒烟 / 入口测试（13 个测试文件）
+  *.test.ts      # 按模块划分的单元测试、回归与 CLI 冒烟 / 入口测试（14 个测试文件）
 package.json     # ESM 配置、原生 TypeScript 运行与测试脚本
 tsconfig.json    # noEmit 严格配置，用于编辑器/可选类型检查
 ```
@@ -277,6 +277,8 @@ JSON 文件格式（`NOTES_FILE_VERSION = 1`）：
 
 草稿、补丁与查询对象均拒绝未知字段，便于尽早发现拼写错误。
 
+排序字段与方向枚举统一定义在 `src/core/note_model.ts` 的 `NOTE_SORT_FIELDS` / `NOTE_SORT_ORDERS`，由查询校验、配置解析、CLI 参数解析与帮助文本共同复用，避免多处枚举漂移。
+
 服务层请求校验器（`validateCreateNoteRequest`、`validateUpdateNoteRequest`、`validateGetNoteRequest`、`validateDeleteNoteRequest`、`validateListNotesRequest`、`validateGeneratedNoteId`、`validateClockTimestamp`）在上述规则之上补充用例语义：`validateUpdateNoteRequest` 一次性合并 ID 与补丁的全部问题；`validateGeneratedNoteId` 与 `validateClockTimestamp` 分别给出生成 ID 失败与时钟输出非法的专用消息，其中时钟问题字段固定为 `now`。
 
 ### 字段级校验器
@@ -354,7 +356,7 @@ Invalid note draft
 ### 运行测试
 
 ```bash
-# 运行全部测试（当前 130 个用例）
+# 运行全部测试（当前 137 个用例）
 npm test
 
 # 等价命令
@@ -394,6 +396,16 @@ npx tsc -p tsconfig.json
 - 时间与 ID 通过 `clock` / `idGenerator` 注入，保证测试确定性
 - 文件存储测试仅在 `tests/.tmp/`（已加入 `.gitignore`）内创建临时目录，并在结束后清理
 - 新增或修改行为时，同步补充成功路径、边界条件与错误分支测试
+
+### 发布前检查
+
+每次发布前按顺序确认：
+
+1. `npm test` 全部通过（当前 137 个用例，含回归与可重复性用例），且 `tests/.tmp/` 无残留临时文件
+2. 可行时执行 `npx tsc -p tsconfig.json` 完成严格类型检查
+3. `git status` 仅包含本次发布相关改动，不提交 `tests/.tmp/`、数据文件或临时日志
+4. 如准备发版，将 `CHANGELOG.md` 的 `[Unreleased]` 整理为带版本号与日期的条目，并同步 `package.json` 版本号
+5. 核对 `README.md`、`docs/usage.md`、`docs/architecture.md` 中的命令、环境变量、错误格式与用例数量是否与实现一致
 
 ### 变更流程
 

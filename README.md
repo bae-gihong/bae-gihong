@@ -121,30 +121,14 @@ tsconfig.json    # noEmit 严格配置，用于编辑器/可选类型检查
 errors / core  <-  config / validation / storage  <-  service  <-  interfaces/cli  <-  cli.ts / index.ts
 ```
 
-## 快速开始
+- `errors` / `core`：不依赖其他业务模块，只包含类型、纯函数与错误类
+- `config` / `validation` / `storage`：只依赖 `errors` 与 `core`；`storage` 通过 `NoteRepository` 接口隔离持久化细节
+- `service`：编排校验 → 领域逻辑 → 仓储，不直接操作文件系统
+- `interfaces`：唯一接触 `process`、`stdout` / `stderr` 的层；`runCli` 通过注入的 IO 输出
+- `src/index.ts`：公共 API 聚合出口；`src/cli.ts`：进程入口薄封装，仅委托 `runCli` 并设置 `process.exitCode`
+- 内层不得反向依赖外层；核心逻辑不得直接引用存储实现
 
-```bash
-# 运行全部测试
-npm test
-
-# 监听模式（开发时）
-npm run test:watch
-
-# 查看 CLI 帮助
-node src/cli.ts --help
-```
-
-CLI 示例（默认数据文件为 `data/notes.json`，可用 `--file` 覆盖）：
-
-```bash
-node src/cli.ts create "重构笔记模块" --content "拆分校验与存储层" --tag refactor --tag docs
-node src/cli.ts list --tag refactor --limit 10
-node src/cli.ts get <id>
-node src/cli.ts update <id> --title "重构笔记模块 v2" --content "补充边界校验"
-node src/cli.ts delete <id>
-```
-
-CLI 所有命令输出均为 JSON；成功退出码为 `0`，任何失败（参数用法、配置、校验、未找到、冲突、服务 / 存储错误与未预期异常）退出码均为 `1`，错误信息输出到 `stderr`。入口层同时为每类错误维护状态码映射（用法 / 配置 / 校验 `400`、未找到 `404`、冲突 `409`、服务 / 存储 / 未预期 `500`），便于后续 HTTP 适配复用。
+详见 [docs/architecture.md](./docs/architecture.md)。
 
 ### CLI 参数与配置
 

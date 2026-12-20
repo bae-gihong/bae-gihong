@@ -354,12 +354,12 @@ const exitCode = await runCli(["list", "--limit", "5"], {
 | `id` | 非空字符串，裁剪首尾空白后 ≤ 128 字符；须以字母或数字开头，仅允许字母、数字及 `.` `_` `:` `-` |
 | `createdAt` / `updatedAt` | 必填 ISO 8601 时间戳（必须携带 `Z` 或 `±HH:MM` 时区，校验真实日历日期、闰年与时分秒 / 偏移范围）；`updatedAt` 不得早于 `createdAt` |
 
-草稿、补丁、查询与完整记录均拒绝未知字段。
+草稿、补丁、查询与完整记录均拒绝未知字段。排序字段与方向枚举统一定义在 `src/core/note_model.ts`（`NOTE_SORT_FIELDS` / `NOTE_SORT_ORDERS`），供校验、配置与 CLI 共同复用。
 
 ## 测试与开发命令
 
 ```bash
-# 运行全部测试（当前 130 个用例）
+# 运行全部测试（当前 137 个用例）
 npm test
 
 # 等价命令

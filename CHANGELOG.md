@@ -6,6 +6,7 @@
 
 ### Added
 
+- 回归测试 `tests/regression.test.ts`：覆盖排序 / 方向枚举在核心常量、校验、配置与 CLI 解析 / 帮助文本间的一致性，`cloneCheckedNotes` 自定义 `operation` / `reason` 元数据，文件仓储解析阶段错误上下文与连续重载可重复性，`withTempDir` 失败清理，入口错误分类对非应用异常与原型链键的防护，以及草稿 / 记录共享可选字段规范化（新增 7 个用例，共 137 个）。
 - 文档 `docs/architecture.md`：补充分层与依赖方向图、模块职责表、CLI 启动 / 服务编排 / 存储写入三条核心流程、错误模型与状态码映射、校验模型、测试结构说明与扩展指南。
 - 文档 `docs/usage.md`：补充环境要求与安装（零依赖、无需 `npm install`）、CLI 命令与参数语法参考、环境变量配置与示例、成功 / 失败输出示例与退出码说明、库 API 用法（仓储工厂、校验器、错误处理、配置解析与 `runCli`）、数据文件格式、校验规则速查与测试命令。
 - 配置模块 `src/config/index.ts`：新增 `AppConfig`、`CliQueryConfig`、`CliConfigOverrides`、`ResolveCliConfigOptions`、`defaultConfig`、`resolveCliConfig`、`ENV_VARS`、`DEFAULT_NOTES_FILE`、`MAX_NOTES_FILE_PATH_LENGTH` 与 `ConfigError` / `isConfigError`；按「CLI 参数 > 环境变量 > 默认值」解析数据文件与 `list` 默认查询（`BAE_GIHONG_NOTES_FILE` / `LIMIT` / `OFFSET` / `SORT` / `ORDER`），并校验空路径、空字节、长度、整数、取值范围与枚举值。
@@ -27,6 +28,9 @@
 
 ### Changed
 
+- 清理重复逻辑：排序字段与方向枚举统一定义为 `NOTE_SORT_FIELDS` / `NOTE_SORT_ORDERS` 并由查询校验、配置解析、CLI 解析与帮助文本共同复用；配置枚举解析合并为泛型 `parseEnumConfig` 与 `resolveEnvValue`；入口错误分类改为 `APP_ERROR_CATEGORIES` 单表映射并对 `code` 做自有属性校验；校验器抽出 `runFieldValidation` 与可选字段读取辅助函数。
+- 统一实现细节：`FileNoteRepository` 复用带 `operation` 选项的 `cloneCheckedNotes` 完成条目与重复 `id` 校验（保留 `parse` 阶段上下文）；`NoteService` 合并时钟与 ID 生成器错误映射辅助函数；`mapServiceError` 复用 `ConflictError` 默认消息；CLI 参数解析直接使用 `NoteSortField` / `SortOrder` 类型，`runCli` 移除多余断言与宽松补丁类型。
+- README 新增发布前检查清单并补充共享排序枚举约定，更新测试文件数与用例数；同步 `docs/architecture.md` 与 `docs/usage.md` 的测试结构说明与用例数量（137 个）。
 - README 重组为项目门户：新增文档导航、环境要求与安装、快速开始（`npm start` 与 `node src/cli.ts`）、`docs/` 目录说明、架构边界摘要、CLI 配置与命令速查、错误行为与 `stderr` 输出示例、测试命令（130 个用例）与变更流程，并将详细示例下沉到 `docs/usage.md` 与 `docs/architecture.md`。
 - 合并 `CHANGELOG.md` 中多轮重复的“更新 README”条目为一条汇总记录，并按 Added / Changed / Fixed 分类补全本次文档改动。
 - `AppErrorCode` 新增 `CONFIG_ERROR`；`src/index.ts` 导出配置模块（`ConfigError`、`resolveCliConfig`、`ENV_VARS` 等）、入口错误处理（`classifyError`、`formatCliError`、`writeCliError`、状态码与退出码常量）与 CLI 解析 / `runCli` 公共 API。

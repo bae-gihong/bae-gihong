@@ -59,7 +59,7 @@ errors / core  <-  config / validation / storage  <-  service  <-  interfaces/cl
 | 模块 | 核心文件 | 职责 |
 | --- | --- | --- |
 | `core` | `types.ts` | `Note`、`NoteDraft`、`NotePatch`、`NoteQuery`、`NotePage`、`Clock`、`IdGenerator` 等类型 |
-| | `note_model.ts` | 字段上限与格式常量（`MAX_TITLE_LENGTH`、`NOTE_ID_PATTERN` 等）、`NoteTimestamps` 值对象、`normalizeTitle` / `normalizeContent` / `normalizeTag` / `normalizeTags`、`createNote`、`applyNotePatch`、`cloneNote`、`isIsoTimestamp`、`timestampToMillis` |
+| | `note_model.ts` | 字段上限与格式常量（`MAX_TITLE_LENGTH`、`NOTE_ID_PATTERN`、`NOTE_SORT_FIELDS`、`NOTE_SORT_ORDERS` 等）、`NoteTimestamps` 值对象、`normalizeTitle` / `normalizeContent` / `normalizeTag` / `normalizeTags`、`createNote`、`applyNotePatch`、`cloneNote`、`isIsoTimestamp`、`timestampToMillis` |
 | | `note.ts` | `matchesQuery`、`sortNotes`、`queryNotes`（过滤 / 排序 / 分页），并重导出 `note_model.ts` 的公共 API |
 | `errors` | `app_error.ts` | `AppError` 基类、`AppErrorCode`、`isAppError` |
 | | `application_errors.ts` | `ValidationError`、`NotFoundError`、`ConflictError`、`ServiceError`、错误守卫、`mapServiceError`、`serializeError` |
@@ -194,11 +194,12 @@ tests/
   config.test.ts             配置优先级与非法配置分支
   cli.test.ts                CLI 冒烟与命令行为
   cli-entry.test.ts          runCli 注入 IO / 环境变量 / 服务工厂
+  regression.test.ts         回归与可重复性：共享枚举、解析元数据、错误分类防护与失败清理
 ```
 
 - 使用 Node.js 内置 `node:test` 与 `node:assert/strict`，零测试依赖。
 - 文件存储测试只在 `tests/.tmp/`（已加入 `.gitignore`）内创建临时目录并在结束后清理。
-- 当前共 130 个测试用例，全部通过。
+- 当前共 137 个测试用例，全部通过。
 
 ## 扩展指南
 

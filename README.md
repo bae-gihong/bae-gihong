@@ -130,10 +130,10 @@ errors / core  <-  config / validation / storage  <-  service  <-  interfaces/cl
 
 详见 [docs/architecture.md](./docs/architecture.md)。
 
-### CLI 参数与配置
+## CLI 参数与配置
 
 - 选项支持 `--flag value` 与 `--flag=value`；`--` 之后的所有参数按位置参数处理（可用于以 `-` 开头的标题）
-- 未知选项、重复选项（`--tag` 可重复）、缺少值的选项、无效数字 / 枚举值、不属于当前命令的选项、`list` 传入多个 `--tag` 均以用法错误拒绝
+- 未知选项、重复选项（`--tag` 在 `create` / `update` 中可重复）、缺少值的选项、无效数字 / 枚举值、不属于当前命令的选项、`list` 传入多个 `--tag` 均以用法错误拒绝
 - 配置优先级：CLI 参数 > 环境变量 > 内置默认值；非法配置在启动时即抛出 `ConfigError`，错误信息中注明具体环境变量名
 
 | 环境变量 | 说明 | 默认值 |

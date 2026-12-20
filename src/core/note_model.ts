@@ -21,6 +21,10 @@ export const DEFAULT_QUERY_LIMIT = 50;
 export const MAX_QUERY_LIMIT = 200;
 export const DEFAULT_QUERY_SORT: NoteSortField = "createdAt";
 export const DEFAULT_QUERY_ORDER: SortOrder = "desc";
+/** Sortable note fields shared by queries, validation, CLI parsing and configuration. */
+export const NOTE_SORT_FIELDS: readonly NoteSortField[] = ["createdAt", "updatedAt", "title"];
+/** Allowed sort directions shared by queries, validation, CLI parsing and configuration. */
+export const NOTE_SORT_ORDERS: readonly SortOrder[] = ["asc", "desc"];
 
 /**
  * Allowed note identifiers: start with an alphanumeric character, followed by

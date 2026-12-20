@@ -3,6 +3,8 @@ import {
   DEFAULT_QUERY_ORDER,
   DEFAULT_QUERY_SORT,
   MAX_QUERY_LIMIT,
+  NOTE_SORT_FIELDS,
+  NOTE_SORT_ORDERS,
 } from "../core/note.ts";
 import type { NoteSortField, SortOrder } from "../core/types.ts";
 import { AppError } from "../errors/index.ts";
@@ -17,9 +19,6 @@ export const ENV_VARS = {
   sort: "BAE_GIHONG_NOTES_SORT",
   order: "BAE_GIHONG_NOTES_ORDER",
 } as const;
-
-const SORT_FIELDS: readonly NoteSortField[] = ["createdAt", "updatedAt", "title"];
-const SORT_ORDERS: readonly SortOrder[] = ["asc", "desc"];
 
 export interface ConfigErrorOptions {
   option?: string;
@@ -133,28 +132,30 @@ function parseIntegerConfig(
   return parsed;
 }
 
-function parseSortConfig(value: unknown, source: string): NoteSortField {
+function parseEnumConfig<T extends string>(
+  value: unknown,
+  source: string,
+  allowed: readonly T[],
+): T {
   if (typeof value === "string") {
     const trimmed = value.trim();
-    if ((SORT_FIELDS as readonly string[]).includes(trimmed)) {
-      return trimmed as NoteSortField;
+    if ((allowed as readonly string[]).includes(trimmed)) {
+      return trimmed as T;
     }
   }
-  throw new ConfigError(`${source} must be one of: ${SORT_FIELDS.join(", ")}`, {
+  throw new ConfigError(`${source} must be one of: ${allowed.join(", ")}`, {
     option: source,
   });
 }
 
-function parseOrderConfig(value: unknown, source: string): SortOrder {
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    if ((SORT_ORDERS as readonly string[]).includes(trimmed)) {
-      return trimmed as SortOrder;
-    }
-  }
-  throw new ConfigError(`${source} must be one of: ${SORT_ORDERS.join(", ")}`, {
-    option: source,
-  });
+function resolveEnvValue<T>(
+  env: Record<string, string | undefined>,
+  name: string,
+  parse: (value: string | undefined) => T,
+  fallback: T,
+): T {
+  const raw = env[name];
+  return raw === undefined ? fallback : parse(raw);
 }
 
 /**
@@ -173,22 +174,30 @@ export function resolveCliConfig(options: ResolveCliConfigOptions = {}): AppConf
         ? validateFilePath(env[ENV_VARS.file], ENV_VARS.file)
         : DEFAULT_NOTES_FILE;
 
-  const limit =
-    env[ENV_VARS.limit] !== undefined
-      ? parseIntegerConfig(env[ENV_VARS.limit], ENV_VARS.limit, "limit")
-      : DEFAULT_QUERY_LIMIT;
-  const offset =
-    env[ENV_VARS.offset] !== undefined
-      ? parseIntegerConfig(env[ENV_VARS.offset], ENV_VARS.offset, "offset")
-      : 0;
-  const sort =
-    env[ENV_VARS.sort] !== undefined
-      ? parseSortConfig(env[ENV_VARS.sort], ENV_VARS.sort)
-      : DEFAULT_QUERY_SORT;
-  const order =
-    env[ENV_VARS.order] !== undefined
-      ? parseOrderConfig(env[ENV_VARS.order], ENV_VARS.order)
-      : DEFAULT_QUERY_ORDER;
+  const limit = resolveEnvValue(
+    env,
+    ENV_VARS.limit,
+    (value) => parseIntegerConfig(value, ENV_VARS.limit, "limit"),
+    DEFAULT_QUERY_LIMIT,
+  );
+  const offset = resolveEnvValue(
+    env,
+    ENV_VARS.offset,
+    (value) => parseIntegerConfig(value, ENV_VARS.offset, "offset"),
+    0,
+  );
+  const sort = resolveEnvValue(
+    env,
+    ENV_VARS.sort,
+    (value) => parseEnumConfig(value, ENV_VARS.sort, NOTE_SORT_FIELDS),
+    DEFAULT_QUERY_SORT,
+  );
+  const order = resolveEnvValue(
+    env,
+    ENV_VARS.order,
+    (value) => parseEnumConfig(value, ENV_VARS.order, NOTE_SORT_ORDERS),
+    DEFAULT_QUERY_ORDER,
+  );
 
   return { file, query: { limit, offset, sort, order } };
 }

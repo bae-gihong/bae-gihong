@@ -9,6 +9,8 @@ import {
   MAX_TAG_LENGTH,
   MAX_TITLE_LENGTH,
   NOTE_ID_PATTERN,
+  NOTE_SORT_FIELDS,
+  NOTE_SORT_ORDERS,
   isIsoTimestamp,
   normalizeContent,
   normalizeTag,
@@ -51,8 +53,6 @@ const QUERY_FIELDS: ReadonlySet<string> = new Set([
   "sort",
   "order",
 ]);
-const SORT_FIELDS: readonly NoteSortField[] = ["createdAt", "updatedAt", "title"];
-const SORT_ORDERS: readonly SortOrder[] = ["asc", "desc"];
 
 class IssueCollector {
   readonly issues: ValidationIssue[] = [];
@@ -231,14 +231,23 @@ function checkTimestampOrder(
   }
 }
 
+function runFieldValidation<T>(
+  message: string,
+  read: (collector: IssueCollector) => T | undefined,
+): T {
+  const collector = new IssueCollector();
+  const value = read(collector);
+  if (value === undefined) {
+    throw new ValidationError(collector.issues, message);
+  }
+  return value;
+}
+
 /** Validate a single note title: required, non-blank and bounded in length. */
 export function validateNoteTitle(input: unknown, field = "title"): string {
-  const collector = new IssueCollector();
-  const title = readTitle(input, field, collector);
-  if (title === undefined) {
-    throw new ValidationError(collector.issues, "Invalid note title");
-  }
-  return title;
+  return runFieldValidation("Invalid note title", (collector) =>
+    readTitle(input, field, collector),
+  );
 }
 
 /** Validate a single note content string; empty content is allowed. */

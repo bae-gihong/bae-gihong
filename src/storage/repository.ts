@@ -74,14 +74,14 @@ export function cloneCheckedNotes(
       throw new StorageError(`Invalid note entry at notes[${index}]${locationSuffix}`, {
         reason: invalidEntryReason,
         path,
-        operation: "validate",
+        operation,
       });
     }
     if (seen.has(note.id)) {
       throw new StorageError(`Duplicate note id "${note.id}"${locationSuffix}`, {
         reason: duplicateIdReason,
         path,
-        operation: "validate",
+        operation,
       });
     }
     seen.add(note.id);

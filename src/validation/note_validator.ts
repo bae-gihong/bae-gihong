@@ -311,6 +311,20 @@ export function validateNoteTimestamps(input: unknown): NoteTimestamps {
   return { createdAt: createdAt as string, updatedAt: updatedAt as string };
 }
 
+function readOptionalContent(input: Record<string, unknown>, collector: IssueCollector): string {
+  if (input.content === undefined) {
+    return "";
+  }
+  return readContent(input.content, "content", collector) ?? "";
+}
+
+function readOptionalTags(input: Record<string, unknown>, collector: IssueCollector): string[] {
+  if (input.tags === undefined) {
+    return [];
+  }
+  return readTags(input.tags, "tags", collector) ?? [];
+}
+
 /**
  * Validate a complete persisted note record: identifier, title, content, tags
  * and timestamps. Used when loading untrusted records from storage layers.
@@ -327,23 +341,8 @@ export function validateNoteRecord(input: unknown): Note {
 
   const id = readId(input.id, "id", collector);
   const title = readTitle(input.title, "title", collector);
-
-  let content = "";
-  if (input.content !== undefined) {
-    const parsed = readContent(input.content, "content", collector);
-    if (parsed !== undefined) {
-      content = parsed;
-    }
-  }
-
-  let tags: string[] = [];
-  if (input.tags !== undefined) {
-    const parsed = readTags(input.tags, "tags", collector);
-    if (parsed !== undefined) {
-      tags = parsed;
-    }
-  }
-
+  const content = readOptionalContent(input, collector);
+  const tags = readOptionalTags(input, collector);
   const createdAt = readTimestamp(input.createdAt, "createdAt", collector);
   const updatedAt = readTimestamp(input.updatedAt, "updatedAt", collector);
   checkTimestampOrder({ createdAt, updatedAt }, collector);
@@ -371,22 +370,8 @@ export function validateNoteDraft(input: unknown): NoteDraft {
   collectUnknownKeys(input, DRAFT_FIELDS, collector);
 
   const title = readTitle(input.title, "title", collector);
-
-  let content = "";
-  if (input.content !== undefined) {
-    const parsed = readContent(input.content, "content", collector);
-    if (parsed !== undefined) {
-      content = parsed;
-    }
-  }
-
-  let tags: string[] = [];
-  if (input.tags !== undefined) {
-    const parsed = readTags(input.tags, "tags", collector);
-    if (parsed !== undefined) {
-      tags = parsed;
-    }
-  }
+  const content = readOptionalContent(input, collector);
+  const tags = readOptionalTags(input, collector);
 
   collector.throwIfAny("Invalid note draft");
 
@@ -500,16 +485,30 @@ export function validateNoteQuery(input: unknown = {}): NoteQuery {
   }
 
   if (input.sort !== undefined) {
-    if (typeof input.sort !== "string" || !SORT_FIELDS.includes(input.sort as NoteSortField)) {
-      collector.add("sort", "INVALID_FORMAT", `sort must be one of: ${SORT_FIELDS.join(", ")}`);
+    if (
+      typeof input.sort !== "string" ||
+      !NOTE_SORT_FIELDS.includes(input.sort as NoteSortField)
+    ) {
+      collector.add(
+        "sort",
+        "INVALID_FORMAT",
+        `sort must be one of: ${NOTE_SORT_FIELDS.join(", ")}`,
+      );
     } else {
       query.sort = input.sort as NoteSortField;
     }
   }
 
   if (input.order !== undefined) {
-    if (typeof input.order !== "string" || !SORT_ORDERS.includes(input.order as SortOrder)) {
-      collector.add("order", "INVALID_FORMAT", `order must be one of: ${SORT_ORDERS.join(", ")}`);
+    if (
+      typeof input.order !== "string" ||
+      !NOTE_SORT_ORDERS.includes(input.order as SortOrder)
+    ) {
+      collector.add(
+        "order",
+        "INVALID_FORMAT",
+        `order must be one of: ${NOTE_SORT_ORDERS.join(", ")}`,
+      );
     } else {
       query.order = input.order as SortOrder;
     }

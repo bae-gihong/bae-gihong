@@ -47,6 +47,8 @@ export {
   MAX_TAG_LENGTH,
   MAX_TITLE_LENGTH,
   NOTE_ID_PATTERN,
+  NOTE_SORT_FIELDS,
+  NOTE_SORT_ORDERS,
   applyNotePatch,
   cloneNote,
   createNote,

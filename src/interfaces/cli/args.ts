@@ -3,6 +3,8 @@ import {
   DEFAULT_QUERY_ORDER,
   DEFAULT_QUERY_SORT,
   MAX_QUERY_LIMIT,
+  NOTE_SORT_FIELDS,
+  NOTE_SORT_ORDERS,
 } from "../../core/note.ts";
 import { DEFAULT_NOTES_FILE, ENV_VARS } from "../../config/index.ts";
 import { CliUsageError } from "../error_handler.ts";

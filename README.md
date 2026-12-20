@@ -181,12 +181,16 @@ await service.deleteNote(updated.id);
 测试或需要确定性输出时，可注入自定义 `clock` 与 `idGenerator`：
 
 ```ts
+import { InMemoryNoteRepository, NoteService } from "./src/index.ts";
+
 const service = new NoteService({
   repository: new InMemoryNoteRepository(),
   clock: { now: () => "2026-12-16T10:00:00.000Z" },
   idGenerator: { next: () => "note_1" },
 });
 ```
+
+更多用法（仓储工厂、校验器、错误处理、配置解析、`runCli` 注入）见 [docs/usage.md](./docs/usage.md)。
 
 ## 服务层用例与边界处理
 

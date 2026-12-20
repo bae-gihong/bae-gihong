@@ -127,9 +127,7 @@ export function mapServiceError(error: unknown, context: ServiceErrorContext): A
   const { operation, resource = "Note", id, mapDuplicateIdToConflict = false } = context;
   if (error instanceof StorageError) {
     if (mapDuplicateIdToConflict && error.reason === "DUPLICATE_ID" && id !== undefined) {
-      return new ConflictError(resource, id, `${resource} already exists: ${id}`, {
-        cause: error,
-      });
+      return new ConflictError(resource, id, undefined, { cause: error });
     }
     return error;
   }

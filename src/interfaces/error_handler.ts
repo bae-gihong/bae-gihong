@@ -1,5 +1,4 @@
-import { isConfigError } from "../config/index.ts";
-import type { AppError } from "../errors/index.ts";
+import type { AppError, AppErrorCode } from "../errors/index.ts";
 import { ValidationError } from "../errors/index.ts";
 
 /** Process exit codes used by the CLI entry point. */
@@ -60,49 +59,33 @@ export interface FormattedCliError {
   stderr: string;
 }
 
-function classifyAppError(error: AppError): CliErrorCategory {
-  switch (error.code) {
-    case "VALIDATION_ERROR":
-      return "validation";
-    case "NOT_FOUND":
-      return "not_found";
-    case "CONFLICT":
-      return "conflict";
-    case "SERVICE_ERROR":
-      return "service";
-    case "STORAGE_ERROR":
-      return "storage";
-    case "CONFIG_ERROR":
-      return "config";
-    default:
-      return "unexpected";
+const APP_ERROR_CATEGORIES: Readonly<Record<AppErrorCode, CliErrorCategory>> = {
+  CONFIG_ERROR: "config",
+  VALIDATION_ERROR: "validation",
+  NOT_FOUND: "not_found",
+  CONFLICT: "conflict",
+  SERVICE_ERROR: "service",
+  STORAGE_ERROR: "storage",
+};
+
+function readAppErrorCode(error: unknown): AppErrorCode | undefined {
+  if (!(error instanceof Error) || !("code" in error)) {
+    return undefined;
   }
+  const code = (error as { code?: unknown }).code;
+  if (typeof code !== "string" || !Object.hasOwn(APP_ERROR_CATEGORIES, code)) {
+    return undefined;
+  }
+  return code as AppErrorCode;
 }
 
+/** Maps any thrown value to a coarse error category for status and output decisions. */
 export function classifyError(error: unknown): CliErrorCategory {
   if (isCliUsageError(error)) {
     return "usage";
   }
-  if (isConfigError(error)) {
-    return "config";
-  }
-  if (error instanceof ValidationError) {
-    return "validation";
-  }
-  if (error instanceof Error && typeof (error as { code?: unknown }).code === "string") {
-    const appLike = error as unknown as AppError;
-    if (
-      appLike.code === "VALIDATION_ERROR" ||
-      appLike.code === "NOT_FOUND" ||
-      appLike.code === "CONFLICT" ||
-      appLike.code === "SERVICE_ERROR" ||
-      appLike.code === "STORAGE_ERROR" ||
-      appLike.code === "CONFIG_ERROR"
-    ) {
-      return classifyAppError(appLike);
-    }
-  }
-  return "unexpected";
+  const code = readAppErrorCode(error);
+  return code === undefined ? "unexpected" : APP_ERROR_CATEGORIES[code];
 }
 
 function describeUnexpected(error: unknown): string {
@@ -110,6 +93,13 @@ function describeUnexpected(error: unknown): string {
     return error.stack ?? error.message;
   }
   return String(error);
+}
+
+function describeErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return typeof error === "string" ? error : String(error);
 }
 
 function buildLines(error: unknown, category: CliErrorCategory): string[] {

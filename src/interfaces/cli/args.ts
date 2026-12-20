@@ -6,15 +6,12 @@ import {
   NOTE_SORT_FIELDS,
   NOTE_SORT_ORDERS,
 } from "../../core/note.ts";
+import type { NoteSortField, SortOrder } from "../../core/types.ts";
 import { DEFAULT_NOTES_FILE, ENV_VARS } from "../../config/index.ts";
 import { CliUsageError } from "../error_handler.ts";
 
-export type CliCommand = "create" | "list" | "get" | "update" | "delete";
-
-const CLI_COMMANDS: readonly CliCommand[] = ["create", "list", "get", "update", "delete"];
-
-const SORT_FIELDS = ["createdAt", "updatedAt", "title"] as const;
-const SORT_ORDERS = ["asc", "desc"] as const;
+const CLI_COMMANDS = ["create", "list", "get", "update", "delete"] as const;
+export type CliCommand = (typeof CLI_COMMANDS)[number];
 
 export const HELP_TEXT = `bae-gihong notes CLI
 
@@ -23,7 +20,7 @@ Usage:
 
 Commands:
   create <title> [--content <text>] [--tag <tag>]...
-  list [--text <text>] [--tag <tag>] [--limit <n>] [--offset <n>] [--sort createdAt|updatedAt|title] [--order asc|desc]
+  list [--text <text>] [--tag <tag>] [--limit <n>] [--offset <n>] [--sort ${NOTE_SORT_FIELDS.join("|")}] [--order ${NOTE_SORT_ORDERS.join("|")}]
   get <id>
   update <id> [--title <title>] [--content <text>] [--tag <tag>]...
   delete <id>
@@ -36,8 +33,8 @@ Environment variables (CLI flags take precedence):
   ${ENV_VARS.file}     Notes data file (default: ${DEFAULT_NOTES_FILE})
   ${ENV_VARS.limit}    Default list page size, 1-${MAX_QUERY_LIMIT} (default: ${DEFAULT_QUERY_LIMIT})
   ${ENV_VARS.offset}   Default list offset, >= 0 (default: 0)
-  ${ENV_VARS.sort}     Default list sort field: createdAt|updatedAt|title (default: ${DEFAULT_QUERY_SORT})
-  ${ENV_VARS.order}    Default list order: asc|desc (default: ${DEFAULT_QUERY_ORDER})
+  ${ENV_VARS.sort}     Default list sort field: ${NOTE_SORT_FIELDS.join("|")} (default: ${DEFAULT_QUERY_SORT})
+  ${ENV_VARS.order}    Default list order: ${NOTE_SORT_ORDERS.join("|")} (default: ${DEFAULT_QUERY_ORDER})
 
 All command output is printed as JSON. Errors are written to stderr and exit with code 1.
 `;
@@ -73,8 +70,8 @@ export interface ParsedCliArgs {
   text: string | undefined;
   limit: number | undefined;
   offset: number | undefined;
-  sort: string | undefined;
-  order: string | undefined;
+  sort: NoteSortField | undefined;
+  order: SortOrder | undefined;
   help: boolean;
   provided: ReadonlySet<string>;
 }
@@ -97,9 +94,13 @@ function parseNumberFlag(name: string, raw: string): number {
   return value;
 }
 
-function parseEnumFlag(name: string, raw: string, allowed: readonly string[]): string {
+function parseEnumFlag<T extends string>(
+  name: string,
+  raw: string,
+  allowed: readonly T[],
+): T {
   const value = raw.trim();
-  if (!allowed.includes(value)) {
+  if (!(allowed as readonly string[]).includes(value)) {
     throw new CliUsageError(`--${name} must be one of: ${allowed.join(", ")}`);
   }
   return value;

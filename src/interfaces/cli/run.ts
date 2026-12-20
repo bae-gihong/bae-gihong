@@ -1,6 +1,6 @@
 import { resolveCliConfig } from "../../config/index.ts";
 import type { AppConfig } from "../../config/index.ts";
-import type { NoteQuery } from "../../core/types.ts";
+import type { NotePatch, NoteQuery } from "../../core/types.ts";
 import { NoteService } from "../../service/note-service.ts";
 import { FileNoteRepository } from "../../storage/file.ts";
 import { CLI_EXIT_CODES, CliUsageError, writeCliError } from "../error_handler.ts";
@@ -39,8 +39,8 @@ function buildListQuery(parsed: ParsedCliArgs, config: AppConfig): NoteQuery {
     ...(parsed.tags.length === 1 ? { tag: parsed.tags[0] } : {}),
     limit: parsed.limit ?? config.query.limit,
     offset: parsed.offset ?? config.query.offset,
-    sort: (parsed.sort ?? config.query.sort) as NoteQuery["sort"],
-    order: (parsed.order ?? config.query.order) as NoteQuery["order"],
+    sort: parsed.sort ?? config.query.sort,
+    order: parsed.order ?? config.query.order,
   };
 }
 
@@ -78,7 +78,7 @@ async function executeCommand(
     }
     case "update": {
       const id = requireAtMostOneArg("update", args);
-      const patch: Record<string, unknown> = {};
+      const patch: NotePatch = {};
       if (parsed.title !== undefined) {
         patch.title = parsed.title;
       }

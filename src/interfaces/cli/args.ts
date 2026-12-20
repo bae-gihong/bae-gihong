@@ -103,7 +103,7 @@ function parseEnumFlag<T extends string>(
   if (!(allowed as readonly string[]).includes(value)) {
     throw new CliUsageError(`--${name} must be one of: ${allowed.join(", ")}`);
   }
-  return value;
+  return value as T;
 }
 
 /**
@@ -204,10 +204,10 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
         parsed.offset = parseNumberFlag("offset", value);
         break;
       case "sort":
-        parsed.sort = parseEnumFlag("sort", value, SORT_FIELDS);
+        parsed.sort = parseEnumFlag("sort", value, NOTE_SORT_FIELDS);
         break;
       case "order":
-        parsed.order = parseEnumFlag("order", value, SORT_ORDERS);
+        parsed.order = parseEnumFlag("order", value, NOTE_SORT_ORDERS);
         break;
       default:
         throw new CliUsageError(`unknown option: --${flag}`);

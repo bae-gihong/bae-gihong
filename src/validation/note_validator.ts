@@ -252,56 +252,41 @@ export function validateNoteTitle(input: unknown, field = "title"): string {
 
 /** Validate a single note content string; empty content is allowed. */
 export function validateNoteContent(input: unknown, field = "content"): string {
-  const collector = new IssueCollector();
-  const content = readContent(input, field, collector);
-  if (content === undefined) {
-    throw new ValidationError(collector.issues, "Invalid note content");
-  }
-  return content;
+  return runFieldValidation("Invalid note content", (collector) =>
+    readContent(input, field, collector),
+  );
 }
 
 /** Validate a single tag value: non-blank and bounded in length. */
 export function validateNoteTag(input: unknown, field = "tag"): string {
-  const collector = new IssueCollector();
-  const tag = readTagValue(input, field, collector);
-  if (tag === undefined) {
-    throw new ValidationError(collector.issues, "Invalid note tag");
-  }
-  return tag;
+  return runFieldValidation("Invalid note tag", (collector) =>
+    readTagValue(input, field, collector),
+  );
 }
 
 /** Validate a tag list: array of valid tags, bounded by count, deduplicated. */
 export function validateNoteTags(input: unknown, field = "tags"): string[] {
-  const collector = new IssueCollector();
   if (input === undefined) {
-    collector.add(field, "REQUIRED", "tags is required");
-    throw new ValidationError(collector.issues, "Invalid note tags");
+    throw new ValidationError(
+      [createValidationIssue(field, "tags is required", "REQUIRED")],
+      "Invalid note tags",
+    );
   }
-  const tags = readTags(input, field, collector);
-  if (tags === undefined) {
-    throw new ValidationError(collector.issues, "Invalid note tags");
-  }
-  return tags;
+  return runFieldValidation("Invalid note tags", (collector) =>
+    readTags(input, field, collector),
+  );
 }
 
 /** Validate a note identifier: trimmed, non-empty, bounded and format-checked. */
 export function validateNoteId(input: unknown): string {
-  const collector = new IssueCollector();
-  const id = readId(input, "id", collector);
-  if (id === undefined) {
-    throw new ValidationError(collector.issues, "Invalid note id");
-  }
-  return id;
+  return runFieldValidation("Invalid note id", (collector) => readId(input, "id", collector));
 }
 
 /** Validate an ISO 8601 timestamp string with a timezone designator. */
 export function validateTimestamp(input: unknown, field = "timestamp"): string {
-  const collector = new IssueCollector();
-  const timestamp = readTimestamp(input, field, collector);
-  if (timestamp === undefined) {
-    throw new ValidationError(collector.issues, "Invalid timestamp");
-  }
-  return timestamp;
+  return runFieldValidation("Invalid timestamp", (collector) =>
+    readTimestamp(input, field, collector),
+  );
 }
 
 /**

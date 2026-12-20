@@ -146,8 +146,6 @@ errors / core  <-  config / validation / storage  <-  service  <-  interfaces/cl
 
 CLI 显式传入的 `--limit` / `--offset` / `--sort` / `--order` 会覆盖对应环境变量默认值；`--file` 覆盖 `BAE_GIHONG_NOTES_FILE`。
 
-### CLI 命令
-
 | 命令 | 说明 |
 | --- | --- |
 | `create <title> [--content <text>] [--tag <tag>]...` | 创建笔记（`--tag` 可重复） |
@@ -157,6 +155,8 @@ CLI 显式传入的 `--limit` / `--offset` / `--sort` / `--order` 会覆盖对�
 | `delete <id>` | 删除笔记 |
 | `--file <path>` | 指定数据文件，默认 `data/notes.json` |
 | `-h, --help` | 显示帮助 |
+
+完整的参数语法规则与示例见 [docs/usage.md](./docs/usage.md)。
 
 ## 作为库使用
 

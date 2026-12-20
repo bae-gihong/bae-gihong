@@ -384,6 +384,7 @@ npx tsc -p tsconfig.json
 - `src/core`、`src/errors`：不依赖其他业务模块，只包含类型、纯函数与错误类
 - `src/config`、`src/validation`、`src/storage`：只依赖 `core` 与 `errors`，分别负责配置解析、输入校验与仓储实现
 - `src/service`：依赖以上各层，编排流程（校验 → 领域逻辑 → 仓储），不直接操作文件系统
+- `src/interfaces`：依赖 `service`、`config`、`storage`、`errors`，负责参数解析、错误分类与输出
 - `src/index.ts`：公共 API 出口；`src/cli.ts`：进程入口，仅解析参数并调用服务
 - 禁止反向依赖；核心逻辑不得直接引用存储实现
 
@@ -399,7 +400,7 @@ npx tsc -p tsconfig.json
 1. 明确改动所属分层，必要时先调整该层类型与接口
 2. 实现逻辑与边界校验
 3. 补充或更新测试，确保 `npm test` 全部通过
-4. 更新 `README.md` 与 `CHANGELOG.md`
+4. 更新 `README.md`、`docs/` 与 `CHANGELOG.md`
 
 ## 变更日志
 

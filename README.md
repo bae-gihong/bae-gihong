@@ -273,7 +273,7 @@ JSON 文件格式（`NOTES_FILE_VERSION = 1`）：
 | 查询 `limit` / `offset` | 整数；`limit` 1–200（默认 50），`offset` ≥ 0（默认 0） |
 | 查询 `sort` / `order` | `createdAt` \| `updatedAt` \| `title`（默认 `createdAt`）；`asc` \| `desc`（默认 `desc`） |
 | `id` | 非空字符串，裁剪首尾空白后 ≤ 128 字符；须以字母或数字开头，仅允许字母、数字及 `.` `_` `:` `-` |
-| `createdAt` / `updatedAt` | 必填 ISO 8601 时间戳（必须携带 `Z` 或 `±HH:MM` 时区，校验真实日历日期、闰年与时分秒/偏移范围）；`updatedAt` 不得早于 `createdAt` |
+| `createdAt` / `updatedAt` | 必填 ISO 8601 时间戳（必须携带 `Z` 或 `±HH:MM` 时区，校验真实日历日期、闰年与时分秒 / 偏移范围）；`updatedAt` 不得早于 `createdAt` |
 
 草稿、补丁与查询对象均拒绝未知字段，便于尽早发现拼写错误。
 
@@ -322,6 +322,26 @@ try {
 | `ConfigError` | `CONFIG_ERROR` | 环境变量或配置路径为空、格式错误、超出范围或包含非法字符；`option` 标明来源（如 `BAE_GIHONG_NOTES_LIMIT`） |
 
 入口层还定义不继承 `AppError` 的 `CliUsageError`（`code: "CLI_USAGE"`），用于参数解析与命令分发错误；`classifyError` / `formatCliError` 将上述所有错误与未预期异常统一转换为 `{ category, code, statusCode, exitCode, message, lines, stderr }`，`writeCliError` 输出到 `stderr` 并返回退出码。
+
+状态码与退出码：用法 / 配置 / 校验 `400`、未找到 `404`、冲突 `409`、服务 / 存储 / 未预期 `500`；成功退出码 `0`，失败退出码 `1`。
+
+`stderr` 输出示例：
+
+```text
+# 用法错误（exit 1）
+Error: unknown option: --wat
+Run with --help for usage.
+
+# 配置错误（exit 1）
+[CONFIG_ERROR] BAE_GIHONG_NOTES_LIMIT must be between 1 and 200
+
+# 校验错误（exit 1）
+Invalid note draft
+  - title: title is required
+
+# 未找到（exit 1）
+[NOT_FOUND] Note not found: missing-id
+```
 
 `ValidationError` 在构造时复制问题列表（包含 `code`），外部修改原始数组或问题对象不会影响已抛出的错误。`ValidationError`、`NotFoundError`、`ConflictError`、`ServiceError` 均支持通过可选 `cause` 保留底层原因。
 

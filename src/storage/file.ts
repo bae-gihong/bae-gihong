@@ -26,24 +26,6 @@ export function createTempFilePath(filePath: string): string {
   return `${filePath}.${process.pid}.${tempFileSequence}.${nonce}.tmp`;
 }
 
-function parseNote(value: unknown, index: number, filePath: string): Note {
-  if (!isNoteLike(value)) {
-    throw new StorageError(`Invalid note entry at notes[${index}] in ${filePath}`, {
-      reason: "CORRUPT_DATA",
-      path: filePath,
-      operation: "parse",
-    });
-  }
-  return {
-    id: value.id,
-    title: value.title,
-    content: value.content,
-    tags: [...value.tags],
-    createdAt: value.createdAt,
-    updatedAt: value.updatedAt,
-  };
-}
-
 function parseNotesFile(raw: string, filePath: string): Note[] {
   if (raw.trim().length === 0) {
     throw new StorageError(`Notes file is empty: ${filePath}`, {
@@ -79,19 +61,12 @@ function parseNotesFile(raw: string, filePath: string): Note[] {
   }
 
   const entries = (parsed as { notes: unknown[] }).notes;
-  const notes = entries.map((entry, index) => parseNote(entry, index, filePath));
-  const seen = new Set<string>();
-  for (const note of notes) {
-    if (seen.has(note.id)) {
-      throw new StorageError(`Duplicate note id "${note.id}" in ${filePath}`, {
-        reason: "DUPLICATE_ID",
-        path: filePath,
-        operation: "parse",
-      });
-    }
-    seen.add(note.id);
-  }
-  return notes;
+  return cloneCheckedNotes(entries as readonly Note[], {
+    path: filePath,
+    operation: "parse",
+    invalidEntryReason: "CORRUPT_DATA",
+    duplicateIdReason: "DUPLICATE_ID",
+  });
 }
 
 /**

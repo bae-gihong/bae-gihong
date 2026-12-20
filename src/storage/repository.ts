@@ -1,7 +1,7 @@
 import { cloneNote } from "../core/note.ts";
 import type { Note } from "../core/types.ts";
 import { StorageError } from "../errors/storage_errors.ts";
-import type { StorageErrorReason } from "../errors/storage_errors.ts";
+import type { StorageErrorReason, StorageOperation } from "../errors/storage_errors.ts";
 
 /**
  * Persistence boundary for notes.
@@ -45,6 +45,8 @@ export function isNoteLike(value: unknown): value is Note {
 export interface NoteCollectionCheckOptions {
   /** Optional file path included in error details and messages. */
   path?: string;
+  /** Storage phase reported on errors (defaults to `"validate"`). */
+  operation?: StorageOperation;
   invalidEntryReason?: StorageErrorReason;
   duplicateIdReason?: StorageErrorReason;
 }
@@ -57,8 +59,12 @@ export function cloneCheckedNotes(
   notes: readonly Note[],
   options: NoteCollectionCheckOptions = {},
 ): Note[] {
-  const { path, invalidEntryReason = "INVALID_INPUT", duplicateIdReason = "DUPLICATE_ID" } =
-    options;
+  const {
+    path,
+    operation = "validate",
+    invalidEntryReason = "INVALID_INPUT",
+    duplicateIdReason = "DUPLICATE_ID",
+  } = options;
   const locationSuffix = path === undefined ? "" : ` in ${path}`;
   const seen = new Set<string>();
   const result: Note[] = [];

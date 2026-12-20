@@ -174,9 +174,8 @@ export class NoteService {
     try {
       return action();
     } catch (error) {
-      throw mapServiceError(error, { operation: "clock.now" });
+      throw mapServiceError(error, { operation });
     }
-    return validateClockTimestamp(raw);
   }
 
   async #findNote(operation: string, id: string): Promise<Note | undefined> {

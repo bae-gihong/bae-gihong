@@ -353,9 +353,22 @@ Invalid note draft
 
 ### 运行测试
 
-- `npm test`：执行 `node --test "tests/**/*.test.ts"`
-- `npm run test:watch`：监听文件变化并重复执行
-- 可选类型检查：`npx tsc -p tsconfig.json`（需本地安装 `typescript` 与 `@types/node`；`tsconfig.json` 为 `noEmit` 严格配置）
+```bash
+# 运行全部测试（当前 130 个用例）
+npm test
+
+# 等价命令
+node --test "tests/**/*.test.ts"
+
+# 监听模式
+npm run test:watch
+
+# 运行单个测试文件
+node --test tests/service.test.ts
+
+# 可选类型检查（需本地安装 typescript 与 @types/node）
+npx tsc -p tsconfig.json
+```
 
 ### 原生 TypeScript 约束
 
@@ -369,8 +382,7 @@ Invalid note draft
 ### 分层边界
 
 - `src/core`、`src/errors`：不依赖其他业务模块，只包含类型、纯函数与错误类
-- `src/validation`：依赖 `core` 与 `errors`，负责所有外部输入校验与规范化
-- `src/storage`：依赖 `core` 与 `errors`，实现 `NoteRepository`，返回防御性拷贝
+- `src/config`、`src/validation`、`src/storage`：只依赖 `core` 与 `errors`，分别负责配置解析、输入校验与仓储实现
 - `src/service`：依赖以上各层，编排流程（校验 → 领域逻辑 → 仓储），不直接操作文件系统
 - `src/index.ts`：公共 API 出口；`src/cli.ts`：进程入口，仅解析参数并调用服务
 - 禁止反向依赖；核心逻辑不得直接引用存储实现

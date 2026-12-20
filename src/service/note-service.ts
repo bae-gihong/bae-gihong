@@ -161,19 +161,18 @@ export class NoteService {
   }
 
   #generateId(): string {
-    let raw: unknown;
-    try {
-      raw = this.#idGenerator.next();
-    } catch (error) {
-      throw mapServiceError(error, { operation: "idGenerator.next" });
-    }
+    const raw = this.#callCollaborator("idGenerator.next", () => this.#idGenerator.next());
     return validateGeneratedNoteId(raw);
   }
 
   #readClock(): string {
-    let raw: unknown;
+    const raw = this.#callCollaborator("clock.now", () => this.#clock.now());
+    return validateClockTimestamp(raw);
+  }
+
+  #callCollaborator<T>(operation: string, action: () => T): T {
     try {
-      raw = this.#clock.now();
+      return action();
     } catch (error) {
       throw mapServiceError(error, { operation: "clock.now" });
     }

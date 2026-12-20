@@ -121,7 +121,7 @@ function buildLines(error: unknown, category: CliErrorCategory): string[] {
         }
         return lines;
       }
-      const message = error instanceof Error ? error.message : String(error);
+      const message = describeErrorMessage(error);
       return [message];
     }
     case "not_found":
@@ -140,23 +140,10 @@ function readErrorCode(error: unknown, category: CliErrorCategory): string | nul
   if (category === "usage") {
     return "CLI_USAGE";
   }
-  if (category === "config") {
-    return "CONFIG_ERROR";
+  if (category === "unexpected") {
+    return null;
   }
-  if (
-    category === "validation" ||
-    category === "not_found" ||
-    category === "conflict" ||
-    category === "service" ||
-    category === "storage"
-  ) {
-    const code = (error as { code?: unknown }).code;
-    if (typeof code === "string") {
-      return code;
-    }
-    return category === "validation" ? "VALIDATION_ERROR" : null;
-  }
-  return null;
+  return readAppErrorCode(error) ?? null;
 }
 
 /**
@@ -166,8 +153,7 @@ function readErrorCode(error: unknown, category: CliErrorCategory): string | nul
 export function formatCliError(error: unknown): FormattedCliError {
   const category = classifyError(error);
   const lines = buildLines(error, category);
-  const message =
-    error instanceof Error ? error.message : typeof error === "string" ? error : String(error);
+  const message = describeErrorMessage(error);
 
   return {
     category,
